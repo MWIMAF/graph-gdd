@@ -1,0 +1,34 @@
+GRAPH GDD
+A game design document you read as a map. No code needed.
+
+START
+1. If you got a zip, extract it first.
+2. Double-click "Graph GDD.html". Use Chrome or Edge.
+3. Choose how to start: Empty, a small example, or a GDD you already have.
+   Or look around the two match-3 examples first. All numbers in them are placeholders.
+   "+ New GDD" next to the tabs adds another one. Each GDD in the file has its own tab.
+4. Press Save and choose where to keep the file. From then on, open that file.
+
+IMPORT
+More > Import a GDD reads Word (.docx), Markdown, text and other Graph GDD files.
+Google Docs: use File > Download > Microsoft Word first.
+Check what each heading becomes, then press Import GDD. Connections are not in
+a document, so you draw them. The Check button suggests which ones.
+Then press Tidy map to give the lines room.
+Pictures are left out. Your file stays on your computer.
+Have a GDD from an older version of this tool? Import it here, then press Save.
+
+WRITE
+Add       Press "Add mechanic", type a name and fill in the boxes.
+Connect   Drag the + on a box to another box, then choose how it affects the other.
+Mention   Type @ in any text and pick a mechanic.
+Check     The Check button lists what is missing.
+Undo      Ctrl+Z, or the Undo button.
+
+SHARE
+More > Share a read-only copy, or Print or save as PDF.
+
+GOOD TO KNOW
+- Press Save to put your changes in the file.
+- Two people can't edit at the same time, and separate copies can't be merged.
+- In Firefox and Safari, Save downloads a new copy each time.
