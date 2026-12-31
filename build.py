@@ -343,7 +343,7 @@ def main():
         return 1
     if not args.check:
         export(gdds, ROOT / "dist", ROOT / "template.html")
-        shutil.copyfile(ROOT / "dist" / "map.html", ROOT / "index.html")  # the page GitHub Pages shows
+        shutil.copyfile(ROOT / "dist" / "map.html", ROOT / "index.html")
         print("Built index.html, dist/map.html and the linear documents")
     return 0
 

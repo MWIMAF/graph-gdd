@@ -27,7 +27,8 @@ A designer never has to see code, a terminal or a file format (Weema's decision)
 - `docs-expanded/`: the expanded match-3, in the same format. The two GDDs are separate and can't link to each other.
 - `build.py`: parser, checks, exports. `GDDS` at the top lists the GDDs in the tabs. Standard library only.
 - `template.html`: the map and the editor. Self-contained, no CDN. `build.py` puts the sample data in it.
-- `index.html`: generated, a copy of `dist/map.html`. GitHub Pages shows it, so commit it after a build. `.nojekyll` keeps GitHub from turning the Markdown pages into web pages.
+- `index.html`: generated, a copy of `dist/map.html`. The website doesn't use this copy, see `.github/workflows/deploy.yml`.
+- `.github/workflows/deploy.yml`: on every push to `main`, GitHub checks the pages, runs the tests, builds the map and publishes it to https://mwimaf.github.io/graph-gdd/. If a check fails, the website stays as it was. Pull requests are checked but not published. In the repo settings, the Pages source must be "GitHub Actions".
 - `dist/`: generated and not in Git. Never edit by hand.
 - `DESIGN.md`: the look and the reason for each choice. Read it before changing anything people see.
 - `share/`: the folder and zip to give to others. A copy of `dist/map.html`, so renew it after a build.
@@ -72,7 +73,6 @@ Write each link once, on the page that acts. Changes travel along the arrow, wit
 - Editing together at the same time.
 - Import: try it on real GDDs. It was only tested with documents made for testing. PDF and Notion exports can't be imported directly.
 - Test it: give a programmer one feature in this format and in a normal GDD, ask "What breaks if I change this?", and compare speed and accuracy.
-- Run the check automatically on commit.
 - Try it on a real project. The expanded sample (68 mechanics) shows the scale, but it was written for this format.
 - On the expanded map, some links between systems pass behind boxes they don't belong to.
 - Nothing checks that the pages match the actual game.
