@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph GDD</title>
+<meta name="description" content="A game design document you read as a map. See what a change affects.">
+<style>
+/* Look: see DESIGN.md. One accent, and it means "selected, and what it touches". A thick lower edge means "you can press this". */
+:root{color-scheme:light dark;--ground:#ece7dc;--panel:#fbf8f1;--card:#fffefa;--tray:#ddd5c5;--ink:#211c16;--soft:#5a5144;--line:#d3cab9;--rim:#7d7260;--edge:#6f6555;--accent:#ad2f17;--on:#fff;
+  --sign:Bahnschrift,"DIN Alternate","Avenir Next",system-ui,sans-serif;--r:5px;--tap:36px}
+@media(prefers-color-scheme:dark){:root{--ground:#1b1815;--panel:#25211c;--card:#3a332b;--tray:#2b2620;--ink:#f0e9dd;--soft:#b8ac9a;--line:#443c33;--rim:#8f8370;--edge:#a09380;--accent:#ff8059;--on:#1b1815}}
+@media(pointer:coarse),(max-width:820px){:root{--tap:44px}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;height:100vh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr)}
+#note{grid-row:1}#tabs{grid-row:2}header{grid-row:3}main{grid-row:4}
+h1,h2,.f>b,.f>label,button,summary,th{font-family:var(--sign)}
+a{color:inherit;text-decoration-color:var(--rim);text-decoration-thickness:1.5px;text-underline-offset:3px}a:hover{background:var(--tray);text-decoration-color:currentColor}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* Controls */
+button,summary,select,input,label:has(input[type=radio],input[type=checkbox]){cursor:pointer}
+input,select,button,summary{font:inherit;color:inherit;background:var(--card);border:1px solid var(--rim);border-radius:var(--r);padding:5px 11px;min-height:var(--tap)}
+button,summary{font-family:var(--sign);box-shadow:0 2px 0 var(--rim);white-space:nowrap}
+button:hover,summary:hover{background:var(--tray)}
+button:active,summary:active{transform:translateY(2px);box-shadow:none}
+button:disabled{color:var(--soft);background:none;border-style:dashed;box-shadow:none;cursor:not-allowed;transform:none}
+input:not([type=radio],[type=checkbox]){cursor:text}input[type=radio],input[type=checkbox]{accent-color:var(--ink);min-height:0;width:18px;height:18px;margin:0;flex:none}
+button.main{background:var(--ink);border-color:var(--ink);color:var(--panel);box-shadow:0 2px 0 var(--rim)}button.main:hover{background:var(--soft)}
+button.x{padding:2px 8px;color:var(--soft);background:none;border-color:transparent;box-shadow:none}button.x:hover{background:var(--tray);color:var(--ink)}
+button.small{margin-top:8px}
+.skip{position:fixed;left:12px;top:-80px;z-index:40}.skip:focus{top:10px}
+
+/* Header */
+header{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 20px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+/* One tab per GDD. The open one joins the bar below it. */
+#tabs{display:flex;align-items:flex-end;gap:6px;min-width:0;padding:8px 20px 0;background:var(--tray);box-shadow:inset 0 -1px 0 var(--line)}
+#gdds{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;position:relative}
+#gdds button{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:600;color:var(--soft);background:none;border:1px solid transparent;border-top-width:3px;border-bottom:0;border-radius:var(--r) var(--r) 0 0;box-shadow:none;padding:5px 16px 7px;min-height:max(40px,var(--tap));transform:none}
+#gdds button:hover{background:var(--ground);color:var(--ink)}
+#gdds [aria-selected=true]{background:var(--panel)!important;color:var(--ink);border-color:var(--accent) var(--line) transparent}
+#tabs :focus-visible{outline-offset:-4px}
+#newtab{flex:none;background:none;border-color:transparent;box-shadow:none;margin-bottom:2px}#newtab:hover{background:var(--ground)}
+#crumbs{flex:1 1 130px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.inl{display:flex;white-space:nowrap;gap:8px;align-items:center;color:var(--soft);font-size:14px}.inl input,.inl select{color:var(--ink);font-size:15px}
+#find{width:190px}
+#state{color:var(--soft);font-size:14px;white-space:nowrap}
+.menu{position:relative}.menu summary{list-style:none;display:flex;align-items:center}.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{background:var(--tray);transform:translateY(2px);box-shadow:none}
+/* The menu, the mention list and dialogs lie on top of the page, so only they have a shadow. */
+.menu div,#pick,dialog{background:var(--panel);border:1px solid var(--rim);border-radius:var(--r);box-shadow:0 8px 24px #0004}
+.menu div{position:absolute;right:0;top:calc(100% + 8px);z-index:5;padding:6px;display:grid;min-width:250px}
+.menu div button,#pick button{border:0;background:none;box-shadow:none;text-align:left;font-family:inherit}.menu div button:hover,#pick button:hover,#pick .cur{background:var(--tray)}
+.menu hr{width:100%;border:0;border-top:1px solid var(--line);margin:6px 0}
+#note{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;background:var(--tray);padding:8px 20px 10px}
+
+/* Map */
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,34vw,430px);min-height:0}
+#map{position:relative;overflow:hidden;padding:14px 20px 20px;display:flex;flex-direction:column}
+#tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#tools .gap{margin-left:14px}
+#map svg{display:block;width:calc(100% + 40px);margin-inline:-20px;flex:1;min-height:0;margin-bottom:calc(var(--tap) + 10px);cursor:grab;touch-action:none;user-select:none}#map svg.drag,#map svg.drag *{cursor:grabbing}
+#zoom{position:absolute;left:20px;bottom:20px;display:flex;gap:8px}#zoom button{min-width:var(--tap)}
+#hint{position:absolute;right:20px;bottom:20px;margin:0;max-width:calc(100% - 220px);text-align:right;pointer-events:none;background:var(--ground);color:var(--soft);font-size:14px;border-radius:var(--r);padding:2px 6px}
+#blank{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;max-width:430px;margin:0 auto;padding-bottom:8vh}
+#blank h2{font-size:30px;line-height:1.15;font-weight:600;margin:0 0 10px}#blank p{margin:0 0 20px;font-size:16px}#blank button{font-size:17px;padding:9px 18px}
+.none svg,.none #zoom,.none #hint{display:none!important}
+.n,.g{cursor:pointer}.n rect,.g rect{rx:var(--r)}
+.n .face{fill:var(--card);stroke:var(--rim)}.n .low{fill:var(--rim);stroke:var(--rim)}
+.n text{fill:var(--ink);font:500 15.5px var(--sign);text-anchor:middle;dominant-baseline:central}
+.n:hover .face{fill:var(--tray);stroke:var(--ink)}.n:active .face,.n:active>text{transform:translateY(2px)}
+.n.near .face{stroke:var(--accent);stroke-width:2.5}.n.near .low{fill:var(--accent);stroke:var(--accent)}
+.n.on .face{fill:var(--accent);stroke:var(--accent)}.n.on .low{fill:var(--ink);stroke:var(--ink)}.n.on text{fill:var(--on);font-weight:600}
+.n.drop .face{stroke:var(--accent);stroke-width:4}
+.g rect{fill:var(--tray);stroke:transparent;stroke-width:2.5}.g text{fill:var(--ink);font:600 16px var(--sign);font-size:clamp(17px,calc(14px/var(--k,1)),54px)}
+.g:hover rect{stroke:var(--rim)}.g.on rect{stroke:var(--accent)}
+.e path{fill:none;stroke:var(--edge);stroke-width:1.5}
+.lab{fill:var(--soft);font-size:clamp(12.5px,calc(9px/var(--k,1)),18px);text-anchor:middle;dominant-baseline:central;pointer-events:none;stroke:var(--tray);stroke-width:5px;paint-order:stroke;stroke-linejoin:round}.lab.cross{stroke:var(--ground)}
+.n.dim{opacity:.6}.e.dim{opacity:.15}text.dim{opacity:0}
+/* Many links at once are noise: big maps show links between systems faintly, and verbs only when they can be read. */
+.big .e.cross:not(.hot):not(.dim){opacity:.3}.big text.cross:not(.hot),.far .lab:not(.hot){opacity:0}.e.hot path{stroke:var(--accent);stroke-width:2.4}.lab.hot{fill:var(--accent);font-weight:600}
+.port{opacity:0;cursor:crosshair}.port circle{fill:var(--ink);r:clamp(9px,calc(8px/var(--k,1)),20px)}.port path{stroke:var(--panel);stroke-width:2;fill:none}
+.n:hover .port,.n.on .port,.n:focus-visible .port{opacity:1}.readonly .port{display:none}
+#rubber{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4;pointer-events:none}
+.empty{fill:var(--soft);font-size:15px;pointer-events:none}
+
+/* Page panel */
+#side{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:22px 24px 48px}#side:focus{outline-offset:-3px}
+#side h1{font-size:27px;line-height:1.15;margin:0;font-weight:600;overflow-wrap:anywhere}
+#side h2{font-size:17px;line-height:1.3;margin:26px 0 4px;font-weight:600}
+#side p,#side ul,#side ol{margin:4px 0 8px;max-width:68ch}#side ul,#side ol{padding-left:20px}#side li{margin:2px 0}
+.meta{color:var(--soft);font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top}th{border-color:var(--rim)}
+.box{background:var(--ground);border-radius:var(--r);padding:12px 14px;margin:16px 0}#side .box h2{margin-top:0}.box>:last-child{margin-bottom:0!important}
+.top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.top+.meta{margin-top:4px}
+.cons{list-style:none;padding:0!important}.cons li{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+.fix{list-style:none;padding:0!important;margin:0!important}.fix li{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:6px 0}
+
+/* Forms */
+.f{display:block;margin:20px 0 0}.f>b,.f>label{display:block;font-weight:600;margin-bottom:3px}.f small{display:block;color:var(--soft);font-size:14px;margin:-2px 0 6px}
+.f input,.f select{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ed{border:1px solid var(--rim);border-radius:var(--r);background:var(--card);padding:7px 10px;min-height:var(--tap);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}.ed.big{min-height:88px}
+.ed:focus{outline:3px solid var(--ink);outline-offset:1px}.ed:empty::before{content:attr(data-ph);color:var(--soft)}
+.chip{background:var(--tray);border-radius:3px;padding:1px 5px;white-space:nowrap}
+.row{display:grid;grid-template-columns:repeat(var(--c,2),minmax(0,1fr)) var(--tap);gap:6px;margin-top:6px}.row .ed{min-width:0}.row.th .ed{font-weight:600}
+.danger{color:var(--accent)}.foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:32px;padding-top:18px;border-top:1px solid var(--line)}
+#pick{position:fixed;z-index:20;padding:4px;min-width:190px;max-height:230px;overflow:auto}#pick button{display:block;width:100%}
+dialog{color:var(--ink);padding:24px 26px;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}dialog::backdrop{background:#15110dA0}
+dialog h2{font-size:24px;line-height:1.2;margin:0 0 6px;font-weight:600}dialog p{margin:0}dialog .acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:10px}dialog .err{color:var(--accent);margin:12px 0 0;min-height:1.55em}
+fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}legend{padding:0;font:600 15px/1.55 var(--sign)}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.opt input{margin-top:3px}.opt b{font:600 16px/1.4 var(--sign)}.opt small{display:block;color:var(--soft);font-size:14px}
+.opt:last-child{border:0}.opt:hover b{text-decoration:underline;text-underline-offset:3px}.opt.plain{border:0;padding-bottom:0}
+.verbs{display:grid;gap:8px;margin-top:14px}.verbs button{text-align:left;padding:8px 12px;white-space:normal}.verbs strong{font-size:16px}.verbs span{display:block;color:var(--soft);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+dialog.wide{width:min(660px,calc(100vw - 32px));padding-bottom:0}dialog.wide .acts{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:12px 0 16px}dialog.wide .err:empty{display:none}
+.heads{margin:20px 0 14px;border-top:1px solid var(--line)}.heads div{display:grid;grid-template-columns:minmax(0,1fr) 215px;gap:12px;align-items:center;padding:5px 0 5px calc(var(--d)*20px);border-bottom:1px solid var(--line)}.heads label{overflow-wrap:anywhere}dialog p.meta{margin-top:8px}
+#turn{margin-top:8px;white-space:normal;text-align:left}
+#toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-radius:var(--r);padding:10px 16px;display:flex;gap:14px;align-items:center;z-index:30;max-width:calc(100vw - 32px)}#toast button{color:inherit;background:none;border:0;box-shadow:none;text-decoration:underline;padding:0;min-height:24px}#toast button:focus-visible{outline-color:var(--panel)}
+.readonly .edit{display:none!important}
+@media(prefers-reduced-motion:no-preference){button,summary{transition:background-color .12s,transform .06s,box-shadow .06s}}
+@media(max-width:820px){body{height:auto;min-height:100vh}#tabs{padding:8px 16px 0}header{padding:10px 16px 12px}.inl{flex:1 1 140px}#find{flex:1;width:0;min-width:80px}#crumbs{order:9}#state{order:10}header::after{content:'';flex-basis:100%;order:8}.menu{margin-left:auto}
+  main{grid-template-columns:minmax(0,1fr)}#map{padding:14px 16px 16px}#tools .gap{margin-left:0}#map svg{flex:none;height:60vh}#blank{padding:7vh 0}#zoom{left:16px;bottom:16px}#hint{display:none}dialog{padding:20px 18px}.heads div{grid-template-columns:minmax(0,1fr) 180px;padding-left:calc(var(--d)*10px)}#side{border-left:0;border-top:1px solid var(--line);padding:20px 16px 48px}}
+#print{display:none}
+@media print{body{display:block;height:auto;background:#fff;color:#000}body>*:not(#print){display:none!important}#print{display:block!important}#print h1{break-after:avoid;margin-top:1.4em}#print h2,#print h3{break-after:avoid}#print a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+<button class="skip" data-cmd="toside">Skip to the page text</button>
+<div id="note" hidden></div>
+<nav id="tabs" aria-label="GDDs in this file"><div id="gdds" role="tablist" aria-label="GDDs"></div><button id="newtab" class="edit" data-cmd="newgdd">+ New GDD</button></nav>
+<header>
+  <nav id="crumbs" aria-label="Location"></nav>
+  <label class="inl">Find <input id="find" list="names" autocomplete="off"></label><datalist id="names"></datalist>
+  <span id="state" class="edit" role="status"></span>
+  <button class="main edit" data-cmd="save">Save</button>
+  <details class="menu edit"><summary>More</summary><div>
+    <button data-cmd="importgdd">Import a GDD</button>
+    <button data-cmd="share">Share a read-only copy</button>
+    <button data-cmd="print">Print or save as PDF</button>
+    <button data-cmd="saveas">Save as a new file</button>
+    <hr>
+    <button data-cmd="renamegdd">Rename this GDD</button>
+    <button data-cmd="dropgdd">Remove this GDD</button>
+  </div></details>
+</header>
+<main>
+  <section id="map" aria-label="Design map">
+    <div id="tools" class="edit">
+      <button data-cmd="addmech">Add mechanic</button><button data-cmd="addsys">Add system</button>
+      <button data-cmd="undo" class="gap">Undo</button><button data-cmd="redo">Redo</button>
+      <button data-cmd="tidy" class="gap" title="Arrange all boxes again">Tidy map</button><button data-cmd="checks" id="checks"></button>
+    </div>
+    <div id="blank" hidden></div>
+    <div id="zoom"><button data-zoom="1.4" aria-label="Zoom in">+</button><button data-zoom="0.714" aria-label="Zoom out">−</button><button data-zoom="fit">Fit</button></div>
+    <p id="hint"></p>
+  </section>
+  <aside id="side" aria-label="Page" tabindex="-1"></aside>
+</main>
+<div id="pick" role="listbox" aria-label="Mechanics" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<div id="print"></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+/* The page as it was opened. Saving writes this back with new data in it, so one file is both the tool and the GDD. */
+const SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const FILE = JSON.parse(document.getElementById('data').textContent);
+let ALL = FILE.gdds;
+let D, P, home;   /* the GDD on screen, its pages by id, and its overview */
+const READ = !!FILE.readonly;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const url = id => `#/${D.id}/page/${encodeURIComponent(id)}`;
+const link = id => `<a href="${url(id)}">${esc(P[id].title)}</a>`;
+const uniq = a => [...new Set(a)];
+const mechanics = () => D.pages.filter(p => p.type === 'mechanic');
+const systems = () => D.pages.filter(p => p.type === 'system');
+let here, editing = false, checking = false;
+document.body.classList.toggle('readonly', READ);
+
+/* The seven verbs, each with the sentence a designer reads. */
+const VERBS = {
+  triggers: (a, b) => `${a} makes ${b} start`,
+  creates: (a, b) => `${a} produces ${b}`,
+  consumes: (a, b) => `${a} uses up ${b}`,
+  modifies: (a, b) => `${a} changes how ${b} works or its values`,
+  unlocks: (a, b) => `${a} makes ${b} available`,
+  limits: (a, b) => `${a} restricts ${b}`,
+  requires: (a, b) => `${a} can't work without ${b}`,
+};
+const LIMIT = 15;
+
+/* ---------- text ---------- */
+const TOKEN = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+const inline = s => esc(s).replace(TOKEN, (_, id, as) => P[id] ? `<a href="${url(id)}">${as || esc(P[id].title)}</a>` : as || id);
+/* A short start such as "Head start:" becomes bold, so nobody has to type marks. */
+const item = s => inline(s).replace(/^([^:<]{1,30}):(?=\s)/, (m, a) => a.split(' ').length < 5 ? `<strong>${a}:</strong>` : m);
+const lines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
+const block = (text, style) => {
+  const l = lines(text); if (!l.length) return '';
+  if (style === 'text') return l.map(x => `<p>${inline(x)}</p>`).join('');
+  const tag = style === 'steps' ? 'ol' : 'ul';
+  return `<${tag}>${l.map(x => `<li>${item(x)}</li>`).join('')}</${tag}>`;
+};
+const grid = rows => `<table>${rows.map((r, n) => `<tr>${r.map(c => n ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+function read(p) {
+  const part = (title, body) => body ? `<h2>${title}</h2>${body}` : '';
+  let out = block(p.text, 'text');
+  if (p.type === 'mechanic') out += part('Purpose', block(p.purpose, 'text'))
+    + part('Rules', block(p.rules, 'steps') + (p.table.length ? grid(p.table) : ''))
+    + part('Tuning values', p.tuning.length ? grid([['Value', 'Placeholder'], ...p.tuning]) : '')
+    + part('Edge cases', block(p.edge, 'list')) + part('Open questions', block(p.questions, 'list'));
+  return out + p.sections.map(s => part(esc(s.title), block(s.text, s.style))).join('');
+}
+const words = p => [p.text, p.purpose, p.rules, p.edge, p.questions, ...(p.table || []).flat(), ...(p.tuning || []).flat(), ...p.sections.map(s => s.text)].join('\n');
+
+/* ---------- open, change, undo ---------- */
+function index() {
+  P = Object.fromEntries(D.pages.map(p => [p.id, p]));
+  home = D.pages.find(p => p.type === 'overview');
+}
+function openGdd(g) {
+  D = g; editing = checking = false;
+  index(); drawHeader(); fullMap(); drawState();
+}
+function drawHeader() {
+  document.title = D.name + ' map';
+  $('gdds').innerHTML = ALL.map(g => `<button role="tab" data-gdd="${g.id}" aria-selected="${g === D}" tabindex="${g === D ? 0 : -1}" title="${esc(g.name)}${READ ? '' : '. Double-click to rename.'}">${esc(g.name)}</button>`).join('');
+  showTab();
+  $('names').innerHTML = D.pages.map(p => `<option value="${esc(p.title)}">`).join('');
+  $('hint').textContent = (READ ? 'Select a mechanic to see its links.' : 'Drag the + on a box to connect it.') + ' Drag the map to move, scroll to zoom.';
+}
+/* Keep the open tab in view when there are more tabs than fit. */
+function showTab() {
+  const row = $('gdds'), t = row.querySelector('[aria-selected=true]'); if (!t) return;
+  row.scrollLeft = Math.min(t.offsetLeft, Math.max(row.scrollLeft, t.offsetLeft + t.offsetWidth - row.clientWidth));
+}
+new ResizeObserver(showTab).observe($('gdds'));
+$('gdds').addEventListener('wheel', e => { if (!e.deltaX) { e.preventDefault(); $('gdds').scrollLeft += e.deltaY; } }, {passive: false});
+/* Each tab reopens on the page you left it on. */
+const lastPage = {};
+const openTab = id => {
+  if (id === D.id) return;
+  nav(`#/${id}` + (lastPage[id] ? '/page/' + encodeURIComponent(lastPage[id]) : ''));
+  $('gdds').querySelector('[aria-selected=true]').focus();
+};
+$('gdds').onclick = e => { const id = e.target.dataset.gdd; if (id) openTab(id); };
+$('gdds').ondblclick = e => { if (!READ && e.target.dataset.gdd === D.id) COMMANDS.renamegdd(); };
+$('gdds').onkeydown = e => {
+  const n = ALL.indexOf(D), to = {ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: ALL.length - 1}[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); openTab(ALL[(to + ALL.length) % ALL.length].id);
+};
+
+let saved = JSON.stringify(ALL);
+const past = [], future = [];
+let tag, tagTime = 0;
+/* Every change goes through here. Typing in one box (same key, short pauses) counts as one step. */
+function change(fn, key) {
+  const now = Date.now();
+  if (!key || key !== tag || now - tagTime > 1500) { past.push(JSON.stringify(ALL)); if (past.length > 100) past.shift(); }
+  tag = key; tagTime = now; future.length = 0; $('toast').hidden = true;
+  fn();
+  changed();
+}
+function changed() { index(); keep(); drawState(); }
+/* The first box on an empty map may still fit itself to the window. */
+function redraw() { drawHeader(); if (document.querySelector('#map .g')) keepView(); fullMap(); route(url(here)); }
+function travel(from, to) {
+  if (!from.length) return;
+  $('toast').hidden = true;
+  const box = document.activeElement?.dataset?.f;
+  to.push(JSON.stringify(ALL)); ALL = JSON.parse(from.pop()); tag = null;
+  D = ALL.find(g => g.id === D.id) || ALL[0];
+  changed();
+  if (!P[here]) { here = home.id; editing = false; }
+  redraw();
+  if (box) focusBox(box);
+}
+
+/* ---------- things to check ---------- */
+function checks() {
+  const out = [], linked = new Set(D.edges.flatMap(e => [e.from + '>' + e.to, e.to + '>' + e.from])), any = new Set(D.edges.flatMap(e => [e.from, e.to]));
+  for (const p of D.pages) {
+    const t = p.title, say = (text, fix) => out.push({id: p.id, text, fix});
+    if (p.type === 'system') {
+      const n = mechanics().filter(m => m.system === p.id).length;
+      if (!n) say(`${t} has no mechanics yet.`);
+      if (n > LIMIT) say(`${t} has ${n} mechanics. More than ${LIMIT} is hard to read, so consider two systems.`);
+    }
+    if (p.type !== 'mechanic') continue;
+    for (const id of uniq([...words(p).matchAll(TOKEN)].map(m => m[1])))
+      if (id !== p.id && P[id]?.type === 'mechanic' && !linked.has(p.id + '>' + id)) say(`${t} mentions ${P[id].title}, but they aren't connected.`, id);
+    const empty = [['purpose', 'purpose'], ['rules', 'rules'], ['edge', 'edge cases']].filter(([k]) => !lines(p[k]).length && !(k === 'rules' && p.table.length)).map(x => x[1]);
+    if (empty.length) say(`${t} has no ${empty.join(', no ')} yet.`);
+    if (!any.has(p.id) && mechanics().length > 1) say(`Nothing is connected to ${t} yet.`);
+    if (p.status === 'approved') for (const e of D.edges) if (e.from === p.id && P[e.to].status === 'draft') say(`${t} is approved, but it depends on ${P[e.to].title}, which is a draft.`);
+  }
+  return out;
+}
+const checkList = list => `<ul class="fix">${list.map(c => `<li><span>${esc(c.text)}</span>${READ ? '' : c.fix ? `<button data-do="link" data-a="${c.id}" data-b="${c.fix}">Connect</button>` : c.id === here && editing ? '' : `<button data-do="write" data-a="${c.id}">Open</button>`}</li>`).join('')}</ul>`;
+
+/* ---------- map ---------- */
+/* Changes travel along the arrow. "requires" points at what you depend on, so they travel back.
+   "consumes" goes both ways: the spender drains the resource, and the resource limits the spender. */
+const affected = id => uniq(D.edges.flatMap(e => [
+  ...(e.from === id && e.verb !== 'requires' ? [e.to] : []),
+  ...(e.to === id && ['requires', 'consumes'].includes(e.verb) ? [e.from] : [])]));
+
+function merge(edges) {
+  const m = new Map();
+  for (const e of edges) {
+    const k = e.from + '>' + e.to;
+    if (!m.has(k)) m.set(k, {from: e.from, to: e.to, verbs: []});
+    if (!m.get(k).verbs.includes(e.verb)) m.get(k).verbs.push(e.verb);
+  }
+  return [...m.values()].map(e => ({...e, label: e.verbs.length > 2 ? e.verbs.length + ' kinds of link' : e.verbs.join(', ')}));
+}
+
+/* Layered top-down layout of one system. Long and backward edges get their own lane so they don't cross boxes. */
+const W = 134, H = 42, ROW = 112, GAP = 30;
+function layout(ids, edges) {
+  const out = {}, state = {}, back = new Set();
+  ids.forEach(i => out[i] = []);
+  edges.forEach(e => out[e.from].push(e));
+  const visit = i => { state[i] = 1; for (const e of out[i]) { if (state[e.to] === 1) back.add(e); else if (!state[e.to]) visit(e.to); } state[i] = 2; };
+  ids.forEach(i => state[i] || visit(i));
+  const rank = Object.fromEntries(ids.map(i => [i, 0]));
+  const down = edges.map(e => back.has(e) ? {e, a: e.to, b: e.from} : {e, a: e.from, b: e.to});
+  for (let n = 0; n < ids.length; n++) for (const d of down) rank[d.b] = Math.max(rank[d.b], rank[d.a] + 1);
+  /* Wrap rows wider than 4 boxes. Boxes in one row never link to each other, so order is kept. */
+  let next = 0;
+  const byRank = ids.reduce((m, i) => { (m[rank[i]] = m[rank[i]] || []).push(i); return m; }, []);
+  byRank.forEach(row => { for (let k = 0; k < row.length; k += 4, next++) row.slice(k, k + 4).forEach(i => rank[i] = next); });
+  const cells = Object.fromEntries(ids.map(i => [i, {id: i, r: rank[i], w: W, x: 0, up: [], dn: []}]));
+  const rows = Array.from({length: Math.max(...ids.map(i => rank[i])) + 1}, () => []);
+  ids.forEach(i => rows[rank[i]].push(cells[i]));
+  for (const d of down) {
+    d.chain = [cells[d.a]];
+    for (let r = rank[d.a] + 1; r < rank[d.b]; r++) {
+      const c = {r, w: Math.max(40, d.e.label.length * 6.6 + 8), x: 0, up: [], dn: [], lane: true};
+      rows[r].push(c); d.chain.push(c);
+    }
+    d.chain.push(cells[d.b]);
+    for (let k = 1; k < d.chain.length; k++) { d.chain[k - 1].dn.push(d.chain[k]); d.chain[k].up.push(d.chain[k - 1]); }
+  }
+  const avg = a => a.reduce((s, c) => s + c.x, 0) / a.length;
+  const place = row => { let x = 0; row.forEach(c => { c.x = x + c.w / 2; x += c.w + GAP; }); row.forEach(c => c.x -= (x - GAP) / 2); };
+  rows.forEach(place);
+  for (let n = 0; n < 24; n++) {
+    const seq = n % 2 ? [...rows].reverse() : rows, side = n % 2 ? 'dn' : 'up';
+    for (const row of seq) { row.forEach(c => c.want = c[side].length ? avg(c[side]) : c.x); row.sort((a, b) => a.want - b.want); place(row); }
+  }
+  for (let n = 0; n < 40; n++) for (const row of rows) {
+    row.forEach(c => { const near = [...c.up, ...c.dn]; if (near.length) c.x += (avg(near) - c.x) * .4; });
+    for (let t = 0; t < 12; t++) for (let k = 1; k < row.length; k++) {
+      const a = row[k - 1], b = row[k], over = (a.w + b.w) / 2 + GAP - (b.x - a.x);
+      if (over > 0) { a.x -= over / 2; b.x += over / 2; }
+    }
+  }
+  const all = rows.flat(), left = Math.min(...all.map(c => c.x - c.w / 2)) - 20, right = Math.max(...all.map(c => c.x + c.w / 2)) + 20;
+  all.forEach(c => { c.x -= left; c.y = 42 + c.r * ROW; });
+
+  const drawn = down.map(d => {
+    /* Spread the ends along each box so arrows don't share one point. */
+    const port = (cell, other, side) => {
+      const list = [...cell[side]].sort((p, q) => p.x - q.x), step = Math.min(34, (W - 40) / list.length);
+      const same = list.map((c, k) => c === other ? k : -1).filter(k => k >= 0);
+      const k = same.length > 1 && back.has(d.e) ? same[1] : same[0];
+      return cell.x + (k - (list.length - 1) / 2) * step;
+    };
+    const c = d.chain, end = c.length - 1;
+    let pts = c.map((q, k) => k === 0 ? [port(q, c[1], 'dn'), q.y + H / 2 + 2] : k === end ? [port(q, c[k - 1], 'up'), q.y - H / 2 - 2] : [q.x, q.y]);
+    if (back.has(d.e)) pts.reverse();
+    const segs = pts.slice(1).map((q, k) => { const p = pts[k], m = (q[1] - p[1]) * .45; return [p, [p[0], p[1] + m], [q[0], q[1] - m], q]; });
+    return {...d.e, segs, mids: pts.slice(1, -1)};
+  });
+  return {cells, drawn, w: right - left, h: 42 + (rows.length - 1) * ROW + H / 2 + 22};
+}
+const bez = (p, t) => { const u = 1 - t; return [0, 1].map(k => u*u*u*p[0][k] + 3*u*u*t*p[1][k] + 3*u*t*t*p[2][k] + t*t*t*p[3][k]); };
+const steps = Array.from({length: 19}, (_, k) => (k + 1) / 20);
+const TOP = 42, HEAD = 84, SIDE = 70, EMPTY = 2 * W + GAP + 40;
+const near1 = n => Math.round(n * 10) / 10;
+
+/* Work out where every box goes. The result is stored in the GDD (D.geo), so later edits don't move boxes around.
+   geo.cells: middle of each mechanic. geo.groups: x, y, width, height of each system. geo.segs: lines inside a system. */
+function tidy() {
+  const edges = merge(D.edges);
+  const groups = systems().map(s => {
+    const ids = mechanics().filter(p => p.system === s.id).map(p => p.id);
+    const made = ids.length ? layout(ids, edges.filter(e => ids.includes(e.from) && ids.includes(e.to))) : {cells: {}, drawn: [], w: EMPTY, h: TOP + H / 2 + 22};
+    return {id: s.id, ids, ...made};
+  });
+  /* Stack systems in columns, with the column height that lets the whole map appear largest on a normal screen. */
+  const stack = tall => {
+    let x = 0, y = 0, col = 0, h = 0;
+    const at = groups.map(g => {
+      if (y && y + g.h > tall) { x += col + SIDE; y = col = 0; }
+      const p = [x, y]; y += g.h + HEAD; col = Math.max(col, g.w); h = Math.max(h, y - HEAD);
+      return p;
+    });
+    return {at, size: Math.max((x + col) / 1.35, h)};
+  };
+  const tallest = Math.max(0, ...groups.map(g => g.h));
+  const at = Array.from({length: 41}, (_, k) => stack(tallest * (1 + k / 10))).reduce((a, b) => b.size < a.size ? b : a).at;
+  const geo = D.geo = {cells: {}, groups: {}, segs: {}};
+  groups.forEach((g, n) => {
+    const [gx, gy] = at[n], move = p => [near1(p[0] + gx), near1(p[1] + gy)];
+    geo.groups[g.id] = [gx, gy, near1(g.w), g.h];
+    g.ids.forEach(i => geo.cells[i] = move([g.cells[i].x, g.cells[i].y]));
+    g.drawn.forEach(e => geo.segs[e.from + '>' + e.to] = {segs: e.segs.map(q => q.map(move)), mids: e.mids.map(move)});
+  });
+}
+/* A new mechanic goes into the last row of its system. If there is no room, the system grows and only what is below it moves. */
+function place(id) {
+  const geo = D.geo, s = P[id].system, g = geo.groups[s];
+  const own = mechanics().filter(p => p.system === s && p.id !== id && geo.cells[p.id]).map(p => geo.cells[p.id]);
+  const first = g[0] + 20 + W / 2;
+  let x = first, y = g[1] + TOP;
+  if (own.length) {
+    y = Math.max(...own.map(c => c[1]));
+    const row = own.filter(c => Math.abs(c[1] - y) < 1);
+    while (x <= g[0] + g[2] - 20 - W / 2 + 1 && row.some(c => Math.abs(c[0] - x) < W + 12)) x += 10;
+    if (x > g[0] + g[2] - 20 - W / 2 + 1) { x = first; y += ROW; }
+  }
+  const more = y + H / 2 + 22 - (g[1] + g[3]);
+  if (more > 0) {
+    const bottom = g[1] + g[3], down = p => [p[0], near1(p[1] + more)];
+    g[3] += more;
+    for (const [i, o] of Object.entries(geo.groups)) {
+      if (i === s || o[1] < bottom || o[0] > g[0] + g[2] || o[0] + o[2] < g[0]) continue;
+      o[1] += more;
+      const has = m => P[m]?.system === i;
+      for (const m in geo.cells) if (has(m)) geo.cells[m] = down(geo.cells[m]);
+      for (const k in geo.segs) if (has(k.split('>')[0])) geo.segs[k] = {segs: geo.segs[k].segs.map(q => q.map(down)), mids: geo.segs[k].mids.map(down)};
+    }
+  }
+  geo.cells[id] = [near1(x), near1(y)];
+}
+function unplace(id) {
+  delete D.geo.cells[id];
+  for (const k in D.geo.segs) if (k.split('>').includes(id)) delete D.geo.segs[k];
+}
+/* A new system goes under a column or in a new one, whichever keeps the whole map largest on screen. */
+function placeSystem(id) {
+  const all = Object.values(D.geo.groups), h = TOP + H / 2 + 22;
+  const spots = uniq(all.map(g => g[0])).map(x => [x, Math.max(...all.filter(g => g[0] < x + EMPTY && g[0] + g[2] > x).map(g => g[1] + g[3])) + HEAD]);
+  const right = Math.max(...all.map(g => g[0] + g[2])), low = Math.max(...all.map(g => g[1] + g[3]));
+  if (all.length) spots.push([right + SIDE, 0]);
+  const size = ([x, y]) => Math.max(Math.max(right, x + EMPTY) / 1.35, Math.max(low, y + h));
+  const [x, y] = spots.sort((a, b) => size(a) - size(b) || a[1] - b[1])[0] || [0, 0];
+  D.geo.groups[id] = [x, y, EMPTY, h];
+}
+
+/* The whole design in one picture. Selecting only changes the highlight. */
+function fullMap() {
+  /* Arranging a GDD for the first time isn't a change by the user. */
+  if (!D.geo) { const was = clean(); tidy(); if (was) saved = JSON.stringify(ALL); }
+  const geo = D.geo, edges = merge(D.edges), drawn = [];
+  const cells = Object.fromEntries(mechanics().map(p => [p.id, {x: geo.cells[p.id][0], y: geo.cells[p.id][1]}]));
+  const groups = systems().map(s => { const [x, y, w, h] = geo.groups[s.id]; return {id: s.id, x, y, w, h}; });
+  /* Other lines: try every pair of box sides, keep the short one that crosses the fewest boxes. */
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]], used = {};
+  const port = (id, k, gap) => {
+    const c = cells[id], [dx, dy] = dirs[k], n = used[id + k] || 0, off = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 13;
+    return [c.x + dx * (W / 2 + gap) + (dx ? 0 : off), c.y + dy * (H / 2 + gap) + (dy ? 0 : off)];
+  };
+  const inBox = (p, i) => Math.abs(p[0] - cells[i].x) < W / 2 + 5 && Math.abs(p[1] - cells[i].y) < H / 2 + 5;
+  const ids = Object.keys(cells);
+  const titles = groups.map(g => { const w = P[g.id].title.length * 9; return {x: g.x + 4 + w / 2, y: g.y - 16, w, h: 22}; });
+  for (const e of edges) {
+    const cross = P[e.from].system !== P[e.to].system, known = !cross && geo.segs[e.from + '>' + e.to];
+    if (known) { drawn.push({...e, ...known}); continue; }
+    let best;
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const p = port(e.from, a, 2), q = port(e.to, b, 2), len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      for (const [pull, most] of [[.35, 220], [.6, 220], [.6, 340], [1, 480]]) {
+        const r = Math.min(most, Math.max(40, len * pull));
+        const seg = [p, [p[0] + dirs[a][0] * r, p[1] + dirs[a][1] * r], [q[0] + dirs[b][0] * r, q[1] + dirs[b][1] * r], q];
+        const dots = steps.map(t => bez(seg, t));
+        const hits = ids.filter(i => dots.some((d, k) => (i !== e.from || k > 3) && (i !== e.to || k < 15) && inBox(d, i))).length
+          + titles.filter(b => dots.some(d => Math.abs(d[0] - b.x) < b.w / 2 + 4 && Math.abs(d[1] - b.y) < b.h / 2 + 2)).length;
+        const run = dots.slice(1).reduce((s, d, k) => s + Math.hypot(d[0] - dots[k][0], d[1] - dots[k][1]), 0);
+        const cost = hits * 2000 + run + 60 * ((used[e.from + a] || 0) + (used[e.to + b] || 0));
+        if (!best || cost < best.cost) best = {cost, a, b, seg};
+      }
+    }
+    for (const k of [e.from + best.a, e.to + best.b]) used[k] = (used[k] || 0) + 1;
+    drawn.push({...e, segs: [best.seg], mids: [], cross});
+  }
+  const taken = [...ids.map(i => ({x: cells[i].x, y: cells[i].y, w: W, h: H})), ...titles];
+  for (const e of drawn) {
+    const w = e.label.length * 7 + 6;
+    const tries = [...e.mids, ...[.5, .4, .6, .3, .7, .22, .78].flatMap(t => e.segs.map(s => bez(s, t)))];
+    e.at = tries.find(p => !taken.some(b => Math.abs(b.x - p[0]) < (b.w + w) / 2 + 3 && Math.abs(b.y - p[1]) < (b.h + 16) / 2 + 2)) || tries[0];
+    taken.push({x: e.at[0], y: e.at[1], w, h: 16});
+  }
+  const pts = drawn.flatMap(e => e.segs.flatMap(s => steps.map(t => bez(s, t))));
+  const x0 = Math.min(0, ...pts.map(p => p[0])) - 8, x1 = Math.max(EMPTY, ...groups.map(g => g.x + g.w), ...pts.map(p => p[0])) + 8;
+  const y0 = Math.min(-34, ...pts.map(p => p[1])) - 8, y1 = Math.max(H, ...groups.map(g => g.y + g.h), ...pts.map(p => p[1])) + 8;
+  document.querySelector('#map svg')?.remove();
+  const none = !groups.length;
+  $('map').classList.toggle('none', none); $('blank').hidden = !none;
+  $('blank').innerHTML = none ? `<h2>Nothing on the map yet</h2>${READ ? '<p>This GDD has no mechanics.</p>' : '<p>Start with one thing the player does, such as jumping, trading or matching tiles. You connect it to others later.</p><button class="main" data-cmd="addmech">Add the first mechanic</button>'}` : '';
+  $('zoom').insertAdjacentHTML('beforebegin', `<svg class="${ids.length > 15 ? 'big' : ''}" role="group" aria-label="Map of the whole design">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="context-stroke" stroke-width="1.6"/></marker></defs>
+    ${groups.map(g => `<g class="g" data-id="${g.id}" tabindex="0" role="link" aria-label="${esc(P[g.id].title)} system"><rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}"/><text x="${g.x + 4}" y="${g.y - 10}">${esc(P[g.id].title)}</text></g>${ids.some(i => P[i].system === g.id) ? '' : `<text class="empty" x="${g.x + 20}" y="${g.y + 48}">No mechanics yet</text>`}`).join('')}
+    ${drawn.map(e => `<g class="e ${e.cross ? 'cross' : ''}" data-a="${e.from}" data-b="${e.to}"><path d="M${e.segs[0][0]}${e.segs.map(s => ` C${s[1]} ${s[2]} ${s[3]}`).join('')}" marker-end="url(#a)"/></g>`).join('')}
+    ${ids.map(i => { const {x, y} = cells[i], t = P[i].title; return `<g class="n" data-id="${i}" tabindex="0" role="link" aria-label="${esc(t)}"><title>${esc(t)}</title><rect class="low" x="${x - W / 2}" y="${y - H / 2 + 3}" width="${W}" height="${H}"/><rect class="face" x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}"/><text x="${x}" y="${y}">${esc(t.length > 17 ? t.slice(0, 16) + '…' : t)}</text><g class="port"><circle cx="${x + W / 2}" cy="${y}"/><path d="M${x + W / 2 - 4} ${y}h8m-4 -4v8"/></g></g>`; }).join('')}
+    ${drawn.map(e => `<text class="lab ${e.cross ? 'cross' : ''}" data-a="${e.from}" data-b="${e.to}" x="${e.at[0]}" y="${e.at[1]}">${esc(e.label)}</text>`).join('')}</svg>`);
+  moveable(document.querySelector('#map svg'), {x: x0, y: y0, w: x1 - x0, h: y1 - y0}, cells);
+}
+/* Drag from the + of one box to another box. */
+function startLink(e, svg, local, view) {
+  e.preventDefault();
+  const from = e.target.closest('.n').dataset.id, c = D.geo.cells[from];
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  line.id = 'rubber'; svg.append(line); svg.setPointerCapture(e.pointerId);
+  let over = null;
+  const move = ev => {
+    const [x, y] = local(ev), v = view();
+    line.setAttribute('d', `M${c[0] + W / 2} ${c[1]} L${v.x + x / v.k} ${v.y + y / v.k}`);
+    const n = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.('.n'), hit = n && n.dataset.id !== from ? n : null;
+    if (hit !== over) { over?.classList.remove('drop'); hit?.classList.add('drop'); over = hit; }
+  };
+  const end = ev => {
+    for (const [n, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) svg.removeEventListener(n, f);
+    line.remove(); over?.classList.remove('drop');
+    if (ev.type === 'pointerup' && over) connect(from, over.dataset.id);
+    else toast('Drag from the + to another box to connect them.');
+  };
+  for (const [n, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) svg.addEventListener(n, f);
+}
+/* Zoom and pan. The view is a scale k (screen pixels per map unit) and the map point in the top left corner.
+   views[gdd id] is only set once the reader has moved the map, so an untouched map keeps fitting the window. */
+let cam;
+const views = {};
+/* Stop the map from rescaling when an edit makes it bigger. */
+function keepView() { views[D.id] = cam.view(); }
+function moveable(svg, box, cells) {
+  const size = () => { const r = svg.getBoundingClientRect(); return [Math.max(r.width, 41), Math.max(r.height, 1)]; };
+  const fit = () => {
+    const [w, h] = size(), k = Math.min((w - 40) / box.w, h / box.h, 1.5);
+    return {k, x: box.x + box.w / 2 - w / k / 2, y: box.y + box.h / 2 - h / k / 2};
+  };
+  const mid = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const view = () => views[D.id] || fit();
+  let glide = 0;
+  const show = v => {
+    const [w, h] = size();
+    svg.setAttribute('viewBox', `${v.x} ${v.y} ${w / v.k} ${h / v.k}`);
+    svg.style.setProperty('--k', v.k);
+    svg.classList.toggle('far', v.k < .55);
+  };
+  /* The middle of the screen always stays over the map, so the map can't get lost. */
+  const set = v => {
+    const [w, h] = size();
+    views[D.id] = {k: v.k, x: mid(v.x + w / v.k / 2, box.x, box.x + box.w) - w / v.k / 2, y: mid(v.y + h / v.k / 2, box.y, box.y + box.h) - h / v.k / 2};
+    show(views[D.id]);
+  };
+  const zoom = (f, px, py) => {
+    cancelAnimationFrame(glide);
+    const v = view(), k = mid(v.k * f, fit().k * .8, 2.5);
+    set({k, x: v.x + px / v.k - px / k, y: v.y + py / v.k - py / k});
+  };
+  const pan = (dx, dy) => { cancelAnimationFrame(glide); const v = view(); set({k: v.k, x: v.x - dx / v.k, y: v.y - dy / v.k}); };
+  const local = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+    zoom(Math.exp(-mid(px, -150, 150) * (e.ctrlKey ? .01 : .002)), ...local(e));
+  }, {passive: false});
+
+  const down = new Map();
+  let moved = false, start;
+  svg.onpointerdown = e => {
+    if (e.button) return;
+    if (e.target.closest('.port')) { moved = true; return startLink(e, svg, local, view); }
+    if (!down.size) { moved = false; start = local(e); }
+    down.set(e.pointerId, local(e));
+  };
+  svg.onpointermove = e => {
+    const was = down.get(e.pointerId); if (!was) return;
+    const now = local(e);
+    if (!moved) {
+      if (down.size < 2 && Math.hypot(now[0] - start[0], now[1] - start[1]) < 5) return;
+      moved = true; svg.classList.add('drag');
+      for (const id of down.keys()) svg.setPointerCapture(id);
+    }
+    if (down.size === 1) pan(now[0] - was[0], now[1] - was[1]);
+    else {
+      const other = [...down].find(([id]) => id !== e.pointerId)[1], gap = p => Math.hypot(p[0] - other[0], p[1] - other[1]);
+      pan((now[0] - was[0]) / 2, (now[1] - was[1]) / 2);
+      zoom(gap(now) / Math.max(gap(was), 1), (now[0] + other[0]) / 2, (now[1] + other[1]) / 2);
+    }
+    down.set(e.pointerId, now);
+  };
+  svg.onpointerup = svg.onpointercancel = e => { down.delete(e.pointerId); if (!down.size) svg.classList.remove('drag'); };
+  svg.onpointerleave = e => { if (!moved) down.delete(e.pointerId); };
+  svg.onclick = e => { if (moved) { moved = false; return; } nav(url(e.target.closest('[data-id]')?.dataset.id || home.id)); };
+  svg.onkeydown = e => {
+    const g = e.target.closest('[data-id]'), [w, h] = size();
+    const step = {ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60]}[e.key];
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (g && e.key === 'Enter') nav(url(g.dataset.id));
+    else if (step) pan(...step);
+    else if (e.key === '+' || e.key === '=') zoom(1.4, w / 2, h / 2);
+    else if (e.key === '-') zoom(1 / 1.4, w / 2, h / 2);
+    else if (e.key === '0') cam.fit();
+    else return;
+    e.preventDefault();
+  };
+  svg.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) cam.reveal(e.target.dataset.id); });
+
+  cam = {
+    view,
+    resize: () => views[D.id] ? set(views[D.id]) : show(fit()),
+    fit: () => { cancelAnimationFrame(glide); views[D.id] = null; show(fit()); },
+    zoom: f => { const [w, h] = size(); zoom(f, w / 2, h / 2); },
+    /* Slide only when the box is off screen, and only as far as needed. The zoom stays the same. */
+    reveal: (id, system) => {
+      const g = system && D.geo.groups[id], c = g ? {x: g[0] + 20 + W / 2, y: g[1] + TOP} : cells[id]; if (!c) return;
+      const v = view(), [w, h] = size(), px = (W / 2 + 20), py = (H / 2 + 20);
+      const x = mid(v.x, c.x + px - w / v.k, c.x - px), y = mid(v.y, c.y + py - h / v.k, c.y - py);
+      if (Math.abs(x - v.x) < 1 && Math.abs(y - v.y) < 1) return;
+      cancelAnimationFrame(glide);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return set({k: v.k, x, y});
+      const t0 = performance.now();
+      const tick = t => {
+        const p = mid((t - t0) / 350, 0, 1), s = p * p * (3 - 2 * p);
+        set({k: v.k, x: v.x + (x - v.x) * s, y: v.y + (y - v.y) * s});
+        if (p < 1) glide = requestAnimationFrame(tick);
+      };
+      glide = requestAnimationFrame(tick);
+    },
+  };
+  cam.resize();
+}
+$('zoom').onclick = e => { const z = e.target.dataset.zoom; if (z) z === 'fit' ? cam.fit() : cam.zoom(+z); };
+new ResizeObserver(() => cam && cam.resize()).observe($('map'));
+
+function highlight(p) {
+  const svg = document.querySelector('#map svg'), all = p.type === 'overview', sys = p.type === 'system';
+  if (!svg) return;
+  const hit = g => sys ? P[g.dataset.a].system === p.id && P[g.dataset.b].system === p.id : g.dataset.a === p.id || g.dataset.b === p.id;
+  const near = new Set(sys ? D.pages.filter(x => x.system === p.id).map(x => x.id) : [p.id]);
+  svg.querySelectorAll('.e,.lab').forEach(g => {
+    const h = !all && hit(g);
+    if (h) near.add(g.dataset.a).add(g.dataset.b);
+    g.classList.toggle('hot', h); g.classList.toggle('dim', !all && !h);
+  });
+  svg.querySelectorAll('.n,.g').forEach(g => {
+    const id = g.dataset.id, node = g.classList.contains('n');
+    g.classList.toggle('on', id === p.id);
+    g.classList.toggle('near', node && !all && !sys && id !== p.id && near.has(id));
+    g.classList.toggle('dim', node && !all && !near.has(id));
+    if (id === p.id) g.setAttribute('aria-current', 'page'); else g.removeAttribute('aria-current');
+  });
+}
+
+/* ---------- reading ---------- */
+function relations(id) {
+  const o = D.edges.filter(e => e.from === id), i = D.edges.filter(e => e.to === id);
+  if (!o.length && !i.length) return '';
+  return `<h2>Connections</h2><ul>${o.map(e => `<li>${e.verb} ${link(e.to)}</li>`).join('')}${i.map(e => `<li>${link(e.from)} ${e.verb} this</li>`).join('')}</ul>`;
+}
+function impact(id) {
+  const one = affected(id), two = uniq(one.flatMap(affected)).filter(x => x !== id && !one.includes(x));
+  return `<div class="box"><h2>If you change this</h2>${one.length ? `<p>Recheck: ${one.map(link).join(', ')}</p>` : '<p>No other page depends on it directly.</p>'}${two.length ? `<p class="meta">One step further: ${two.map(link).join(', ')}</p>` : ''}</div>`;
+}
+const STATUS = {draft: 'Draft', review: 'In review', approved: 'Approved'};
+function side() {
+  const p = P[here], mine = checks().filter(c => c.id === here);
+  $('pick').hidden = true;
+  if (checking) {
+    const all = checks();
+    $('side').innerHTML = `<div class="top"><h1>Things to check</h1><button data-do="closechecks">Close</button></div>${all.length ? checkList(all) : `<p>${mechanics().length ? 'Nothing to check. Every mechanic is written and connected.' : 'Nothing to check yet. Add a mechanic first.'}</p>`}`;
+  } else if (editing) form(p);
+  else $('side').innerHTML = `<div class="top"><h1>${esc(p === home ? D.name : p.title)}</h1><button class="edit" data-do="edit">Edit</button></div>
+    <div class="meta">${p.type === 'mechanic' ? `Mechanic in ${link(p.system)}` : p.type === 'system' ? 'System' : 'Overview'}, ${STATUS[p.status].toLowerCase()}${p.owner ? ', owner: ' + esc(p.owner) : ''}</div>
+    ${p.type === 'mechanic' ? impact(p.id) : ''}${mine.length && !READ ? `<div class="box"><h2>Things to check</h2>${checkList(mine)}</div>` : ''}
+    ${read(p) || (READ ? '<p>Nothing written here yet.</p>' : `<p>Nothing written here yet. Press <b>Edit</b> to ${p === home ? 'say what this game is about' : p.type === 'system' ? 'say what this system covers' : 'describe this mechanic'}.</p>`)}${p.type === 'system' ? inSystem(p.id) : ''}${relations(p.id)}`;
+}
+const inSystem = id => { const m = mechanics().filter(x => x.system === id); return `${m.length ? `<h2>Mechanics</h2><ul>${m.map(x => `<li>${link(x.id)}</li>`).join('')}</ul>` : ''}<p class="edit"><button data-do="addhere">Add a mechanic here</button></p>`; };
+
+/* ---------- writing ---------- */
+const at = (o, key) => key.split('.').reduce((a, k) => a?.[k], o);
+const put = (o, key, v) => { const k = key.split('.'), last = k.pop(); at2(o, k)[last] = v; };
+const at2 = (o, k) => k.reduce((a, b) => a[b], o);
+const box = (key, ph = '', big = '', label = '') => `<div class="ed ${big}" data-f="${key}" data-ph="${esc(ph)}" role="textbox" aria-multiline="${!!big}" aria-label="${esc(label || ph)}"></div>`;
+const field = (label, help, body) => `<div class="f"><b>${label}</b>${help ? `<small>${help}</small>` : ''}${body}</div>`;
+const options = (list, now) => list.map(([v, t]) => `<option value="${esc(v)}" ${v === now ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const rows = (key, list, head) => list.map((r, i) => `<div class="row ${head && !i ? 'th' : ''}" style="--c:${r.length}">${r.map((_, j) => box(`${key}.${i}.${j}`, key === 'tuning' ? ['Name', 'Value'][j] : i ? '' : 'Column title', '', `Row ${i + 1}, column ${j + 1}`)).join('')}<button class="x" data-do="droprow" data-k="${key}" data-i="${i}" aria-label="Remove row ${i + 1}">×</button></div>`).join('');
+
+function sectionBoxes(p) {
+  return p.sections.map((s, i) => `<div class="f"><label for="se${i}">Extra section</label><div class="row" style="--c:2"><input id="se${i}" data-in="sections.${i}.title" value="${esc(s.title)}"><select data-in="sections.${i}.style" aria-label="How it looks">${options([['text', 'Plain text'], ['list', 'Bullet list'], ['steps', 'Numbered steps']], s.style)}</select><button class="x" data-do="dropsection" data-i="${i}" aria-label="Remove section ${esc(s.title)}">×</button></div><div style="margin-top:5px">${box(`sections.${i}.text`, s.style === 'text' ? 'Write here' : 'One item per line', 'big', s.title)}</div></div>`).join('')
+    + `<p><button class="small" data-do="addsection">Add a section</button></p>`;
+}
+function form(p) {
+  const top = $('side').dataset.for === p.id ? $('side').scrollTop : 0, m = p.type === 'mechanic';
+  const mine = checks().filter(c => c.id === p.id && c.fix);
+  const links = D.edges.map((e, i) => [e, i]).filter(([e]) => e.from === p.id || e.to === p.id);
+  $('side').dataset.for = p.id;
+  $('side').innerHTML = `<div class="top"><h1>Edit ${esc(p.type === 'overview' ? 'overview' : p.title)}</h1><button class="main" data-do="done">Done</button></div>
+    <p class="meta">Type <b>@</b> to mention a mechanic. Changes are kept as you type.</p>
+    ${p.type === 'overview' ? '' : `<div class="f"><label for="nm">Name</label><input id="nm" data-name value="${esc(p.title)}" maxlength="40" autocomplete="off"></div>`}
+    ${m ? `<div class="f"><label for="sy">System</label><select id="sy" data-system>${options(systems().map(s => [s.id, s.title]), p.system)}</select></div>` : ''}
+    <div class="two"><div class="f"><label for="st">Status</label><select id="st" data-in="status">${options(Object.entries(STATUS), p.status)}</select></div>
+    <div class="f"><label for="ow">Owner</label><input id="ow" data-in="owner" value="${esc(p.owner)}" autocomplete="off"></div></div>
+    ${m ? field('What is it for?', 'One or two sentences.', box('purpose', 'It helps the player…', 'big', 'What is it for?'))
+      + field('What are the rules?', 'One rule per line. They are numbered for you.', box('rules', 'The player…', 'big', 'What are the rules?')
+        + (p.table.length ? `<div class="small meta">Table</div>${rows('table', p.table, true)}<button class="small" data-do="addrow" data-k="table">Add row</button> <button class="small" data-do="addcol">Add column</button> <button class="small" data-do="dropcol">Remove column</button> <button class="small" data-do="droptable">Remove table</button>` : `<button class="small" data-do="addtable">Add a table</button>`))
+      + field('Which numbers can change?', 'Prices, times, chances and so on.', rows('tuning', p.tuning) + `<button class="small" data-do="addrow" data-k="tuning">Add a number</button>`)
+      + field('What could go wrong?', 'Unusual situations and what happens then. One per line.', box('edge', 'If the player quits halfway…', 'big', 'What could go wrong?'))
+      + field('What is not decided yet?', 'Leave it empty if everything is clear.', box('questions', '', 'big', 'What is not decided yet?'))
+      + `<div class="f"><b>Connections</b><small>Or drag the + on the map from one box to another.</small>
+        <ul class="cons">${links.map(([e, i]) => `<li><span>${esc(P[e.from].title)} <strong>${e.verb}</strong> ${esc(P[e.to].title)}</span><button class="x" data-do="unlink" data-i="${i}" aria-label="Remove this connection">×</button></li>`).join('')}</ul>
+        <select data-connect aria-label="Connect to"><option value="">Connect to…</option>${options(mechanics().filter(x => x.id !== p.id).map(x => [x.id, x.title]))}</select>
+        ${mine.length ? checkList(mine) : ''}</div>`
+      : field(p.type === 'overview' ? 'What is this game?' : 'What does this system cover?', 'A short introduction.', box('text', 'Write here', 'big', 'Introduction'))}
+    ${sectionBoxes(p)}${p.type === 'overview' ? '' : `<div class="foot"><button class="danger" data-do="delete">Delete ${esc(p.title)}</button><button class="main" data-do="done">Done</button></div>`}`;
+  $('side').querySelectorAll('.ed').forEach(el => fill(el, at(p, el.dataset.f) || ''));
+  $('side').scrollTop = top;
+}
+/* A text box: plain text plus mention chips. In the data a mention is [[page id]], so renaming never breaks it. */
+const chip = (id, as) => { const s = document.createElement('span'); s.className = 'chip'; s.contentEditable = 'false'; s.dataset.id = id; if (as) s.dataset.as = as; s.textContent = as || P[id].title; return s; };
+function fill(el, text) {
+  el.contentEditable = 'plaintext-only';
+  if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+  el.textContent = '';
+  let last = 0;
+  for (const m of text.matchAll(TOKEN)) {
+    if (!P[m[1]]) continue;
+    el.append(text.slice(last, m.index), chip(m[1], m[2])); last = m.index + m[0].length;
+  }
+  if (last < text.length) el.append(text.slice(last));
+}
+function textOf(el) {
+  let out = '';
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) out += n.nodeValue;
+    else if (n.dataset?.id) out += `[[${n.dataset.id}${n.dataset.as ? '|' + n.dataset.as : ''}]]`;
+    else if (n.nodeName === 'BR') out += '\n';
+    else out += (out && !out.endsWith('\n') ? '\n' : '') + textOf(n);
+  }
+  return out.replace(/\u00a0/g, ' ');
+}
+function focusBox(key, end = true) {
+  const el = $('side').querySelector(`[data-f="${key}"]`); if (!el) return;
+  el.focus();
+  if (end) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+}
+function typed(el) {
+  const v = textOf(el).replace(/\n+$/, '');
+  if (!v) el.textContent = '';
+  const key = el.dataset.f; if (v === at(P[here], key)) return;
+  change(() => put(P[here], key, v), here + key);
+}
+$('side').addEventListener('input', e => {
+  const el = e.target;
+  if (el.classList.contains('ed')) { typed(el); mention(el); }
+  else if (el.dataset.in === 'owner' || (el.matches('input') && el.dataset.in)) change(() => put(P[here], el.dataset.in, el.value), here + el.dataset.in);
+});
+$('side').addEventListener('paste', e => {
+  if (!e.target.closest?.('.ed')) return;
+  e.preventDefault();
+  document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\r/g, ''));
+});
+$('side').addEventListener('change', e => {
+  const el = e.target, p = P[here];
+  if (el.matches('select[data-in]')) { change(() => put(p, el.dataset.in, el.value)); side(); }
+  else if (el.matches('[data-name]')) {
+    const bad = badName(el.value, p.id);
+    if (bad) { toast(bad); el.value = p.title; return; }
+    if (el.value.trim() !== p.title) { change(() => p.title = el.value.trim()); redraw(); }
+  } else if (el.matches('[data-system]')) {
+    change(() => { unplace(p.id); p.system = el.value; index(); place(p.id); }); redraw(); cam.reveal(p.id);
+  } else if (el.matches('[data-connect]')) { const to = el.value; el.value = ''; if (to) connect(p.id, to); }
+});
+
+/* Mentions: type @ and choose. */
+let picking = null;
+function mention(el) {
+  const s = getSelection(), n = s.anchorNode, pick = $('pick');
+  const m = n?.nodeType === 3 && el.contains(n) && n.nodeValue.slice(0, s.anchorOffset).match(/@([^@\n]{0,30})$/);
+  const q = m && m[1].toLowerCase(), hits = m ? mechanics().filter(p => p.id !== here && p.title.toLowerCase().includes(q)).sort((a, b) => b.title.toLowerCase().startsWith(q) - a.title.toLowerCase().startsWith(q)).slice(0, 8) : [];
+  if (!hits.length) { pick.hidden = true; picking = null; return; }
+  picking = {el, n, from: s.anchorOffset - m[0].length, to: s.anchorOffset, cur: 0, hits};
+  pick.innerHTML = hits.map((p, i) => `<button role="option" tabindex="-1" data-i="${i}" class="${i ? '' : 'cur'}">${esc(p.title)}</button>`).join('');
+  pick.hidden = false;
+  const r = document.createRange(); r.setStart(n, picking.from); r.setEnd(n, picking.to);
+  const b = r.getBoundingClientRect();
+  pick.style.left = Math.min(b.left, innerWidth - pick.offsetWidth - 8) + 'px';
+  pick.style.top = (b.bottom + pick.offsetHeight + 8 > innerHeight ? b.top - pick.offsetHeight - 4 : b.bottom + 4) + 'px';
+}
+function choose(i) {
+  const {el, n, from, to, hits} = picking, r = document.createRange(), c = chip(hits[i].id), after = document.createTextNode(' ');
+  r.setStart(n, from); r.setEnd(n, to); r.deleteContents(); r.insertNode(c); c.after(after);
+  if (/^\s/.test(after.nextSibling?.nodeValue || '')) after.nodeValue = '\u200b';
+  const s = getSelection(); s.collapse(after, 1);
+  if (after.nodeValue === '\u200b') { after.remove(); s.collapse(c.nextSibling, 0); }
+  $('pick').hidden = true; picking = null; typed(el);
+}
+$('pick').onmousedown = e => { e.preventDefault(); const i = e.target.dataset.i; if (i) choose(+i); };
+$('side').addEventListener('keydown', e => {
+  if (!picking || $('pick').hidden) return;
+  const step = {ArrowDown: 1, ArrowUp: -1}[e.key];
+  if (step) { picking.cur = (picking.cur + step + picking.hits.length) % picking.hits.length; [...$('pick').children].forEach((b, i) => { b.classList.toggle('cur', i === picking.cur); if (i === picking.cur) b.scrollIntoView({block: 'nearest'}); }); }
+  else if (e.key === 'Enter' || e.key === 'Tab') choose(picking.cur);
+  else if (e.key === 'Escape') { $('pick').hidden = true; picking = null; }
+  else return;
+  e.preventDefault(); e.stopPropagation();
+});
+$('side').addEventListener('focusout', () => { $('pick').hidden = true; picking = null; });
+
+/* ---------- buttons in the page panel ---------- */
+$('side').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = P[here], {k, i} = b.dataset;
+  const same = (fn, focus) => { change(fn); side(); if (focus) focusBox(focus); };
+  ({
+    edit() { editing = true; side(); },
+    done() { editing = false; side(); $('side').scrollTop = 0; },
+    closechecks() { checking = false; side(); },
+    link() { connect(b.dataset.a, b.dataset.b); },
+    write() { checking = false; editing = P[b.dataset.a].type === 'mechanic'; nav(url(b.dataset.a), true); },
+    addhere() { addMechanic(here); },
+    addrow() { same(() => p[k].push(Array(k === 'tuning' ? 2 : p.table[0].length).fill('')), `${k}.${p[k].length}.0`); },
+    droprow() { same(() => p[k].splice(i, 1)); },
+    addtable() { same(() => p.table = [['', ''], ['', '']], 'table.0.0'); },
+    droptable() { same(() => p.table = []); },
+    addcol() { same(() => p.table.forEach(r => r.push(''))); },
+    dropcol() { if (p.table[0].length > 1) same(() => p.table.forEach(r => r.pop())); },
+    addsection() { same(() => p.sections.push({title: 'New section', style: 'text', text: ''}), `sections.${p.sections.length}.text`); },
+    dropsection() { same(() => p.sections.splice(i, 1)); },
+    unlink() { change(() => D.edges.splice(i, 1)); redraw(); },
+    delete() { remove(p); },
+  })[b.dataset.do]?.();
+});
+
+/* ---------- add, connect, remove ---------- */
+const badName = (name, own) => {
+  const t = name.trim();
+  if (!t) return 'Give it a name first.';
+  if (/[\\/:*?"<>|[\]#]/.test(t)) return 'A name can\'t use \\ / : * ? " < > | [ ] #';
+  if (D.pages.some(p => p.id !== own && slug(p.title) === slug(t))) return `There is already a page called ${t}.`;
+  if (!slug(t)) return 'Use at least one letter or number.';
+};
+const slug = t => t.trim().toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, '-').replace(/^-|-$/g, '');
+const newId = t => { let id = slug(t), n = 2; while (P[id]) id = slug(t) + '-' + n++; return id; };
+const blank = (id, title, type, system = '') => ({id, title, type, status: 'draft', owner: '', system, text: '', sections: [], ...(type === 'mechanic' && {purpose: '', rules: '', edge: '', questions: '', table: [], tuning: []})});
+
+function ask(body, ok, onOk, no = 'Cancel') {
+  const d = $('dlg'); d.className = '';
+  d.innerHTML = `<form>${body}<p class="err" role="alert"></p><div class="acts"><button type="button" data-x>${no}</button>${ok ? `<button class="main">${ok}</button>` : ''}</div></form>`;
+  d.querySelector('[data-x]').onclick = () => d.close();
+  d.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const bad = onOk(Object.fromEntries(new FormData(e.target)));
+    if (typeof bad === 'string') d.querySelector('.err').textContent = bad; else d.close();
+  };
+  if (!d.open) d.showModal();
+  (d.querySelector('input,select') || d.querySelector('.verbs button'))?.focus();
+}
+const nameBox = (v = '') => `<div class="f"><label for="dn">Name</label><input id="dn" name="name" maxlength="40" autocomplete="off" value="${esc(v)}"></div>`;
+/* A mechanic always lives in a system. Whoever has no system yet names one here, so the first box takes one step. */
+function addMechanic(system = P[here].system || (P[here].type === 'system' ? here : systems()[0]?.id)) {
+  const some = systems().length;
+  ask(`<h2>${mechanics().length ? 'New mechanic' : 'First mechanic'}</h2>${nameBox()}
+    ${some ? `<div class="f"><label for="ds">System</label><select id="ds" name="system">${options([...systems().map(s => [s.id, s.title]), ['', 'A new system…']], system)}</select></div>` : ''}
+    <div class="f" id="ns" ${some ? 'hidden' : ''}><label for="dw">${some ? 'Name of the new system' : 'Which system is it part of?'}</label><small>A group of mechanics that belong together, such as Combat or Economy.</small><input id="dw" name="fresh" maxlength="40" autocomplete="off"></div>`, 'Add mechanic', v => {
+    let bad = badName(v.name); if (bad) return bad;
+    const t = v.name.trim(), id = newId(t), s = (v.fresh || '').trim();
+    if (!v.system) {
+      bad = s ? badName(s) : 'Name the system too.'; if (bad) return bad;
+      if (slug(s) === slug(t)) return 'Give the system a different name than the mechanic.';
+    }
+    change(() => {
+      const sid = v.system || newId(s);
+      if (!v.system) { D.pages.push(blank(sid, s, 'system')); placeSystem(sid); }
+      D.pages.push(blank(id, t, 'mechanic', sid)); index(); place(id);
+    });
+    open_(id, 'purpose');
+  });
+  if (some) $('ds').onchange = e => { $('ns').hidden = !!e.target.value; if (!e.target.value) $('dw').focus(); };
+}
+function addSystem() {
+  ask(`<h2>New system</h2><p class="meta">A group of mechanics that belong together, such as Combat or Economy.</p>${nameBox()}`, 'Add system', v => {
+    const bad = badName(v.name); if (bad) return bad;
+    const t = v.name.trim(), id = newId(t);
+    change(() => { D.pages.push(blank(id, t, 'system')); placeSystem(id); });
+    open_(id, 'text');
+  });
+}
+function open_(id, focus) { here = id; editing = true; checking = false; redraw(); nav(url(id), true); cam.reveal(id, true); setTimeout(() => focusBox(focus)); }
+function connect(from, to) {
+  const a = P[from].title, b = P[to].title, has = v => D.edges.some(e => e.from === from && e.to === to && e.verb === v);
+  ask(`<h2>How does ${esc(a)} affect ${esc(b)}?</h2><button type="button" id="turn">Turn around: ${esc(b)} affects ${esc(a)}</button>
+    <div class="verbs">${Object.entries(VERBS).map(([v, say]) => `<button type="button" data-v="${v}" ${has(v) ? 'disabled' : ''}><strong>${v}</strong><span>${has(v) ? 'Already connected this way' : esc(say(a, b)) + '.'}</span></button>`).join('')}</div>`, '', () => {});
+  $('turn').onclick = () => { $('dlg').close(); connect(to, from); };
+  $('dlg').querySelector('.verbs').onclick = e => {
+    const v = e.target.closest('button')?.dataset.v; if (!v) return;
+    $('dlg').close();
+    change(() => D.edges.push({from, to, verb: v}));
+    redraw(); toast(`${a} ${v} ${b}.`, true);
+  };
+}
+function remove(p) {
+  if (p.type === 'system' && mechanics().some(m => m.system === p.id)) return toast(`Move or delete the mechanics in ${p.title} first.`);
+  change(() => {
+    /* Mentions of a deleted page stay as normal words. */
+    const name = JSON.stringify(p.title).slice(1, -1).replace(/\$/g, '$$$$');
+    D.pages = JSON.parse(JSON.stringify(D.pages.filter(x => x.id !== p.id)).replaceAll(`[[${p.id}]]`, name).replace(new RegExp(`\\[\\[${p.id}\\|([^\\]]+)\\]\\]`, 'g'), '$1'));
+    D.edges = D.edges.filter(e => e.from !== p.id && e.to !== p.id);
+    if (p.type === 'system') delete D.geo.groups[p.id]; else unplace(p.id);
+  });
+  here = p.system || home.id; editing = false; redraw(); nav(url(here));
+  toast(`Deleted ${p.title}.`, true);
+}
+let toastTimer;
+function toast(text, canUndo) {
+  $('toast').innerHTML = `<span>${esc(text)}</span>${canUndo ? '<button data-cmd="undo">Undo</button>' : ''}`;
+  $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6000);
+}
+
+/* ---------- whole GDDs ---------- */
+const gddId = () => 'gdd-' + Math.random().toString(36).slice(2, 9);
+const emptyGdd = name => ({id: gddId(), name, edges: [], pages: [blank('overview', 'Overview', 'overview')]});
+function starter(name) {
+  const m = (id, title, system, f) => ({...blank(id, title, 'mechanic', system), ...f});
+  return {id: gddId(), name,
+    pages: [
+      {...blank('overview', 'Overview', 'overview'), text: 'Describe your game in one or two sentences. Press Edit to change this.', sections: [
+        {title: 'Game', style: 'list', text: 'Platform: \nPlayers: '},
+        {title: 'Pillars', style: 'list', text: 'What must always be true about this game?'},
+        {title: 'Core loop', style: 'steps', text: 'The player uses the [[player-action]].\nIt helps with the [[challenge]].\nBeating it gives a [[reward]].'}]},
+      {...blank('core', 'Core', 'system'), text: 'What the player does most of the time. These three mechanics are examples. Rename them, change them or delete them.'},
+      m('player-action', 'Player action', 'core', {purpose: 'The main thing the player does.', rules: 'The player does something.\nIt changes the [[challenge]].', edge: 'What happens if the player does nothing?'}),
+      m('challenge', 'Challenge', 'core', {purpose: 'What stands in the way.', rules: 'It gets harder over time.\nBeating it gives a [[reward]].', edge: 'What happens if the player loses?'}),
+      m('reward', 'Reward', 'core', {purpose: 'Why the player tries again.', rules: 'It makes the [[player-action]] stronger.', edge: 'What happens if the player already has everything?'})],
+    edges: [{from: 'player-action', to: 'challenge', verb: 'modifies'}, {from: 'challenge', to: 'reward', verb: 'creates'}, {from: 'reward', to: 'player-action', verb: 'modifies'}]};
+}
+const copyName = n => { const t = n.trim(); return !t ? 'Give it a name first.' : ALL.some(g => g !== D && g.name.toLowerCase() === t.toLowerCase()) ? `There is already a GDD called ${t}.` : ''; };
+/* The examples are only for looking around, so a new GDD starts without them unless someone asks to keep them. */
+const isExample = g => FILE.id === SAMPLE && EXAMPLES.includes(g.id);
+const keepBox = () => `<label class="opt plain"><input type="checkbox" name="examples" ${clean() ? '' : 'checked'}><span>Keep the match-3 examples in this file</span></label>`;
+const keepers = v => v.examples ? ALL : ALL.filter(g => !isExample(g));
+const freeGdd = (name, rest) => { const t = name.trim(); return !t ? 'Give it a name first.' : rest.some(g => g.name.toLowerCase() === t.toLowerCase()) ? `There is already a GDD called ${t}.` : ''; };
+function newGdd(first, kind = 'empty') {
+  const has = ALL.some(isExample), opt = (v, title, say) => `<label class="opt"><input type="radio" name="kind" value="${v}" ${v === kind ? 'checked' : ''}><span><b>${title}</b><small>${say}</small></span></label>`;
+  ask(`<h2>${first ? 'Start your GDD' : 'New GDD'}</h2>${first ? '<p>One file, one map of how your mechanics affect each other.</p>' : ''}
+    <fieldset><legend>Start from</legend>${opt('empty', 'Empty', 'A blank map and a blank overview.')}${opt('starter', 'Small example', 'Three connected mechanics to rename or delete.')}${opt('import', 'A GDD you already have', 'A Word file, Markdown, text, or another Graph GDD. For Google Docs, first use File, Download, Microsoft Word.')}${first ? '' : opt('copy', 'Copy of ' + esc(D.name), 'Everything in it, under a new name.')}</fieldset>
+    <div id="named"><div class="f"><label for="dn">Name of the game</label><input id="dn" name="name" maxlength="40" autocomplete="off"></div>
+    ${has && !first ? keepBox() : ''}</div>`, 'Create GDD', v => {
+    if (v.kind === 'import') { chooseFile(); return ''; }
+    const t = v.name.trim(), rest = keepers(v), bad = freeGdd(t, rest); if (bad) return bad;
+    const g = v.kind === 'copy' ? {...JSON.parse(JSON.stringify(D)), id: gddId(), name: t} : v.kind === 'starter' ? starter(t) : emptyGdd(t);
+    change(() => ALL = [...rest, g]);
+    nav('#/' + g.id);
+  }, first ? 'Look at the match-3 examples' : 'Cancel');
+  const f = $('dlg').querySelector('form');
+  f.onchange = () => { const file = f.elements.kind.value === 'import'; $('named').hidden = file; f.querySelector('.main').textContent = file ? 'Choose a file' : 'Create GDD'; f.querySelector('.err').textContent = ''; };
+  f.onchange(); f.querySelector('[name=kind]:checked').focus();
+}
+/* ---------- import ---------- */
+/* Reads a Word file, Markdown, plain text or another Graph GDD. Everything happens on this computer.
+   A document has no map in it, so its headings become systems and mechanics, and the person checks that first. */
+const ROLES = [['system', 'System'], ['mechanic', 'Mechanic'], ['overview', 'Overview text'], ['part', 'Part of page above'], ['skip', 'Leave out']];
+const ABOUT = /^((game|design|core|high|gameplay|target|business)[ -])*(overview|introduction|intro|summary|concept|vision|pillars?|loop|game|genre|audience|platforms?|story|narrative|setting|world|art|art style|art direction|visuals?|audio|sound|music|references?|inspirations?|glossary|appendix|model|marketing|schedule|roadmap|milestones|team|credits|changelog|version history)$/i;
+const BOXES = [['purpose', /^(purpose|goal|intent|summary|description|overview|what is it for\??)$/i], ['rules', /^(rules|how it works|behaviou?r|logic)$/i], ['tuning', /^(tuning|tuning values|numbers|values|balance|balancing|parameters)$/i], ['edge', /^(edge cases?|exceptions?|what could go wrong\??)$/i], ['questions', /^(open questions?|questions|to decide|tbd|what is not decided yet\??)$/i]];
+const boxOf = t => BOXES.find(b => b[1].test(t))?.[0];
+const FORMATS = 'Choose a Word file (.docx), Markdown, text, or a Graph GDD file.';
+const unsaid = m => { const err = $('dlg').open && $('dlg').querySelector('.err'); if (err) err.textContent = m; else toast(m); };
+
+function chooseFile() {
+  const f = document.createElement('input');
+  f.type = 'file'; f.accept = '.docx,.md,.markdown,.txt,.html,.htm';
+  f.onchange = () => f.files[0] && importFile(f.files[0]);
+  f.click();
+}
+async function importFile(file) {
+  const kind = file.name.split('.').pop().toLowerCase(), name = file.name.replace(/\.[^.]*$/, '');
+  try {
+    if (/^html?$/.test(kind)) return importGraph(textFrom(await file.arrayBuffer()));
+    if (kind === 'docx') {
+      if (!window.DecompressionStream) return unsaid('This browser can\'t read Word files. Use a recent Chrome or Edge.');
+      return review(name, await fromWord(await file.arrayBuffer()));
+    }
+    if (/^(md|markdown|txt)$/.test(kind)) return review(name, fromText(textFrom(await file.arrayBuffer()), kind === 'txt'));
+    unsaid(/^(doc|pdf|rtf|odt)$/.test(kind) ? `A .${kind} file can't be read. Open it in Word or Google Docs, save it as .docx and choose that file.` : FORMATS);
+  } catch (e) { console.warn(e); unsaid(`${file.name} can't be read. It may be damaged or protected with a password.`); }
+}
+/* Windows programs save text in several encodings. */
+function textFrom(buf) {
+  const b = new Uint8Array(buf), as = (t, o) => new TextDecoder(t, o).decode(buf);
+  if (b[0] === 255 && b[1] === 254) return as('utf-16le');
+  if (b[0] === 254 && b[1] === 255) return as('utf-16be');
+  try { return as('utf-8', {fatal: true}); } catch { return as('windows-1252'); }
+}
+const freeName = (name, list) => { const t = name.trim().slice(0, 40).trim() || 'Imported GDD'; let out = t, n = 2; while (list.some(g => g.name.toLowerCase() === out.toLowerCase())) out = `${t.slice(0, 36).trim()} ${n++}`; return out; };
+
+/* Another Graph GDD file: every GDD in it gets a tab. Ids and lists are checked, because they end up in the page. */
+function importGraph(page) {
+  const data = new DOMParser().parseFromString(page, 'text/html').getElementById('data');
+  let gdds; try { gdds = JSON.parse(data.textContent).gdds; } catch {}
+  if (!Array.isArray(gdds) || !gdds.length) return unsaid('This web page isn\'t a Graph GDD. ' + FORMATS);
+  const rest = ALL.some(isExample) && clean() ? ALL.filter(g => !isExample(g)) : ALL, add = [];
+  for (const g of gdds) add.push({...checkedGdd(g), id: gddId(), name: freeName(String(g.name || ''), [...rest, ...add])});
+  $('dlg').close();
+  change(() => ALL = [...rest, ...add]);
+  nav('#/' + add[0].id); drawHeader();
+  toast(add.length > 1 ? `Imported ${add.length} GDDs.` : `Imported ${add[0].name}.`, true);
+}
+function checkedGdd(g) {
+  const str = v => typeof v === 'string' ? v : '', one = (v, list) => list.includes(v) ? v : list[0];
+  const table = v => (Array.isArray(v) ? v : []).filter(Array.isArray).map(r => r.map(str));
+  const pages = g.pages.map(p => {
+    if (!/^[\p{L}\p{N}_-]+$/u.test(p.id)) throw new Error('page id');
+    const out = blank(p.id, str(p.title) || p.id, one(p.type, ['mechanic', 'system', 'overview']), str(p.system));
+    for (const k in out) if (['text', 'owner', 'purpose', 'rules', 'edge', 'questions'].includes(k)) out[k] = str(p[k]);
+    out.status = one(p.status, Object.keys(STATUS));
+    out.sections = (p.sections || []).map(s => ({title: str(s.title), style: one(s.style, ['text', 'list', 'steps']), text: str(s.text)}));
+    if (out.type === 'mechanic') { out.table = table(p.table); out.tuning = table(p.tuning); }
+    return out;
+  });
+  const is = (id, type) => pages.some(p => p.id === id && p.type === type);
+  if (new Set(pages.map(p => p.id)).size < pages.length || pages.filter(p => p.type === 'overview').length !== 1 || pages.some(p => p.type === 'mechanic' && !is(p.system, 'system'))) throw new Error('pages');
+  const edges = (g.edges || []).filter(e => is(e.from, 'mechanic') && is(e.to, 'mechanic') && Object.hasOwn(VERBS, e.verb)).map(({from, to, verb}) => ({from, to, verb}));
+  const numbers = v => typeof v === 'number' ? isFinite(v) : v && typeof v === 'object' && Object.values(v).every(numbers);
+  const geo = g.geo, whole = geo?.cells && geo.groups && geo.segs && numbers(geo) && pages.every(p => p.type === 'overview' || (p.type === 'system' ? geo.groups : geo.cells)[p.id]);
+  return {pages, edges, ...(whole && {geo})};
+}
+
+/* Documents are read into a flat list: {h: level, text}, {p: text}, {li: text, n: numbered} and {t: rows}. */
+function fromText(text, plain) {
+  const out = [], rows = l => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map(c => tidyUp(c.trim()));
+  let pics = 0, para = false, code = false;
+  const tidyUp = s => plain ? s : s.replace(/\\([\\`*_{}[\]()#+\-.!|~<>=&])/g, (_, c) => String.fromCharCode(0xE000 + c.charCodeAt(0)))
+    .replace(/!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])/g, () => { pics++; return ''; }).replace(/\[([^[\]]+)\]\(([^)]*)\)/g, '$1')
+    .replace(/<\/?[a-z][a-z0-9]*(\s[^<>]*)?\/?>/gi, ' ').replace(/(\*\*|__)(?=\S)(.+?)\1/g, '$2').replace(/\*(?=\S)([^*]+)\*/g, '$1').replace(/(?<![\p{L}\p{N}_])_([^_]+)_(?![\p{L}\p{N}_])/gu, '$1').replace(/~~|`/g, '')
+    .replace(/[\uE000-\uE07F]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xE000)).replace(/ {2,}/g, ' ').trim();
+  const all = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '').replace(/<!--[\s\S]*?-->/g, '').split('\n');
+  all.forEach((l, i) => {
+    let m; const s = l.trim(), last = out[out.length - 1];
+    if (!plain && /^(```|~~~)/.test(s)) { code = !code; para = false; }
+    else if (!s) para = false;
+    else if (code) out.push({p: s});
+    else if (m = s.match(/^(#{1,6})\s+(.+?)\s*#*$/)) { out.push({h: m[1].length, text: tidyUp(m[2])}); para = false; }
+    else if (para && last?.p && /^(={3,}|-{3,})$/.test(s)) { last.h = s[0] === '=' ? 1 : 2; last.text = last.p; delete last.p; para = false; }
+    else if (/^([-*_=] ?){3,}$/.test(s) || !plain && /^\[[^\]]+\]:\s/.test(s)) para = false;
+    else if (/^\|.*\|$/.test(s)) {
+      if (/^[|:\-\s]+$/.test(s)) return;
+      if (last?.t && all[i - 1].trim().startsWith('|')) last.t.push(rows(s)); else out.push({t: [rows(s)]});
+      para = false;
+    }
+    else if (m = s.match(/^(?:([-*+•])|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/)) { out.push({li: tidyUp(m[2]), n: !m[1]}); para = false; }
+    else if (/^\s{2,}/.test(l) && last?.li && all[i - 1].trim()) last.li += ' ' + tidyUp(s);
+    else {
+      const t = s.replace(/^(>\s*)+/, ''), bold = plain ? /\p{L}{2}/u.test(t) && t === t.toUpperCase() : /^(\*\*|__)[^*_]+\1:?$/.test(t);
+      if (para && !plain && last?.p) { last.p += ' ' + tidyUp(t); last.bold = false; } else if (tidyUp(t)) { out.push({p: tidyUp(t), bold}); para = true; }
+    }
+  });
+  return {blocks: out, pics};
+}
+async function unzip(buf, wanted) {
+  const v = new DataView(buf), out = {};
+  let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('not a zip');
+  for (let n = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true); n--;) {
+    const len = v.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(buf, p + 46, len)), m = name.match(wanted);
+    if (m) {
+      const at = v.getUint32(p + 42, true), raw = new Blob([new Uint8Array(buf, at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), v.getUint32(p + 20, true))]);
+      out[m[1]] = await new Response(v.getUint16(p + 10, true) ? raw.stream().pipeThrough(new DecompressionStream('deflate-raw')) : raw).text();
+    }
+    p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return out;
+}
+async function fromWord(buf) {
+  const files = await unzip(buf, /^word\/(document|styles|numbering)\d*\.xml$/), xml = s => new DOMParser().parseFromString(s || '<x/>', 'text/xml');
+  const kid = (el, ...path) => path.reduce((a, n) => a && [...a.children].find(c => c.localName === n), el), val = el => el?.getAttribute('w:val');
+  const body = kid(xml(files.document).documentElement, 'body'); if (!body) throw new Error('no text');
+  const styles = Object.fromEntries([...xml(files.styles).getElementsByTagName('w:style')].map(s => [s.getAttribute('w:styleId'), s]));
+  const nums = xml(files.numbering), bullet = {};
+  const lists = Object.fromEntries([...nums.getElementsByTagName('w:abstractNum')].map(a => [a.getAttribute('w:abstractNumId'), a]));
+  for (const n of nums.getElementsByTagName('w:num')) bullet[n.getAttribute('w:numId')] = [...(lists[val(kid(n, 'abstractNumId'))]?.children || [])].filter(l => l.localName === 'lvl').map(l => val(kid(l, 'numFmt')) === 'bullet');
+  /* A style can be based on another one, so look up the chain. */
+  const chain = p => { const out = []; let s = styles[val(kid(p, 'pPr', 'pStyle'))]; while (s && !out.includes(s)) { out.push(s); s = styles[val(kid(s, 'basedOn'))]; } return out; };
+  const text = el => [...el.children].map(c => c.localName === 't' ? c.textContent : c.localName === 'tab' ? ' ' : c.localName === 'br' || c.localName === 'cr' ? '\n' : ['del', 'moveFrom', 'Fallback', 'pPr', 'rPr', 'instrText'].includes(c.localName) ? '' : text(c) + (c.localName === 'p' ? ' ' : '')).join('');
+  const out = [];
+  const walk = el => { for (const c of el.children) {
+    if (c.localName === 'tbl') {
+      const rows = [...c.children].filter(r => r.localName === 'tr').map(r => [...r.children].filter(x => x.localName === 'tc').flatMap(x => [text(x).replace(/\s+/g, ' ').trim(), ...Array(Math.max(0, (val(kid(x, 'tcPr', 'gridSpan')) || 1) - 1)).fill('')]));
+      if (rows.length) out.push({t: rows});
+    } else if (c.localName === 'p') {
+      const t = text(c).replace(/[ \u00a0]+/g, ' ').trim(), own = chain(c), names = own.map(s => (val(kid(s, 'name')) || '').toLowerCase());
+      if (!t || names.some(n => /^toc /.test(n))) continue;
+      const level = names.includes('title') ? 0 : +(names.map(n => n.match(/^heading (\d)/)?.[1]).find(Boolean) || NaN);
+      const outline = [c, ...own].map(x => val(kid(x, 'pPr', 'outlineLvl'))).find(Boolean), h = isNaN(level) && outline < 9 ? +outline + 1 : level;
+      const num = [c, ...own].map(x => kid(x, 'pPr', 'numPr')).find(x => val(kid(x, 'numId'))), id = val(kid(num, 'numId')), one = t.replace(/\s*\n\s*/g, ' ');
+      const runs = [...c.getElementsByTagName('w:r')].filter(r => text(r).trim());
+      if (!isNaN(h)) out.push({h, text: one});
+      else if (id && id !== '0') out.push({li: one, n: !(bullet[id]?.[val(kid(num, 'ilvl')) || 0] ?? true)});
+      else out.push({p: t, bold: runs.every(r => { const b = kid(r, 'rPr', 'b'); return b && !['0', 'false'].includes(val(b)); })});
+    } else if (['sdt', 'sdtContent', 'ins', 'customXml', 'smartTag'].includes(c.localName)) walk(c);
+  } };
+  walk(body);
+  return {blocks: out, pics: [...body.getElementsByTagName('a:blip'), ...body.getElementsByTagName('v:imagedata')].filter(x => !x.closest('Fallback')).length};
+}
+
+/* Group the text under its headings, and guess what each heading is. */
+function outline(name, blocks) {
+  if (!blocks.some(b => 'h' in b)) blocks = blocks.map(b => b.bold && b.p.length <= 60 ? {h: 1, text: b.p} : b);
+  const intro = [], heads = [], open = [];
+  for (const b of blocks) {
+    if (!('h' in b)) { (heads[heads.length - 1]?.body || intro).push(b); continue; }
+    const text = b.text.replace(/^(\d+(\.\d+)+[.)]?|\d+[.)])\s+/, '').replace(/:$/, '').trim(); if (!text) continue;
+    heads.push({h: b.h, text, body: []});
+  }
+  /* One heading above all others is the title of the document. */
+  const top = Math.min(...heads.map(x => x.h));
+  if (heads.length > 1 && heads.filter(x => x.h === top).length === 1 && heads[0].h === top && (top === 0 || heads.some(x => !boxOf(x.text) && x !== heads[0]))) { name = heads[0].text; intro.push(...heads.shift().body); }
+  for (const x of heads) { while (open.length && open[open.length - 1] >= x.h) open.pop(); x.depth = open.length; open.push(x.h); }
+  const flat = !heads.some(x => x.depth);
+  heads.forEach((x, i) => {
+    if (x.depth) return;
+    const kids = []; for (let j = i + 1; heads[j]?.depth; j++) if (heads[j].depth === 1) kids.push(heads[j]);
+    setRole(heads, i, /^(table of )?contents$/i.test(x.text) ? 'skip' : ABOUT.test(x.text) ? 'overview' : kids.some(k => boxOf(k.text)) || flat ? 'mechanic' : kids.length ? 'system' : 'overview');
+  });
+  return {name, intro, heads};
+}
+/* The headings below follow: under a system come mechanics, under anything else comes text. */
+function setRole(heads, i, role) {
+  const d = heads[i].depth; heads[i].role = role;
+  for (let j = i + 1; j < heads.length && heads[j].depth > d; j++) heads[j].role = role === 'skip' ? 'skip' : role === 'system' && heads[j].depth === d + 1 && !boxOf(heads[j].text) ? 'mechanic' : 'part';
+}
+function gddFrom(name, intro, heads) {
+  const g = emptyGdd(name), ids = new Set(['overview']);
+  const page = (type, full, system) => {
+    const base = full.replace(/[\\/:*?"<>|[\]#]+/g, ' ').replace(/\s+/g, ' ').trim(), safe = slug(base.slice(0, 40)) ? base.slice(0, 40).trim() : 'Untitled';
+    let t = safe, n = 2; while (ids.has(slug(t))) t = `${safe.slice(0, 36).trim()} ${n++}`;
+    ids.add(slug(t));
+    const p = blank(slug(t), t, type, system); g.pages.push(p);
+    if (base.length > 40) p[type === 'mechanic' ? 'purpose' : 'text'] = base;
+    return p;
+  };
+  const add = (p, key, list) => { if (list.length) p[key] = [p[key], ...list].filter(Boolean).join('\n'); };
+  const rowText = t => t.length < 2 ? t.map(r => r.filter(Boolean).join(', ')) : t.slice(1).map(r => r.map((c, i) => c && i && t[0][i] ? `${t[0][i]} ${c}` : c).filter(Boolean).join(', '));
+  const say = b => b.t ? rowText(b.t) : [b.p ?? b.li], flat = body => body.flatMap(say).filter(Boolean);
+  /* Plain text has no bullets of its own, so mixed text keeps them as signs. */
+  const mixed = body => { let n = 0; return body.flatMap(b => b.li ? [b.n ? `${++n}. ${b.li}` : `• ${b.li}`] : (n = 0, say(b))).filter(Boolean); };
+  const square = t => { const w = Math.max(...t.map(r => r.length)); return t.map(r => [...r, ...Array(w - r.length).fill('')]); };
+  const takeTable = (p, body) => { const i = p.table.length ? -1 : body.findIndex(b => b.t && b.t.length > 1); if (i < 0) return body; p.table = square(body[i].t); return body.filter((_, k) => k !== i); };
+  const section = (p, title, body) => {
+    const items = body.length && body.every(b => b.li || b.t);
+    p.sections.push({title, style: items ? body.every(b => b.n) ? 'steps' : 'list' : 'text', text: (items ? flat(body) : mixed(body)).join('\n')});
+  };
+  add(g.pages[0], 'text', mixed(intro));
+  let system, now = g.pages[0];
+  for (const {text, body, role} of heads) {
+    if (role === 'skip') continue;
+    if (role === 'overview') { now = g.pages[0]; section(now, text, body); }
+    else if (role === 'system') { now = system = page('system', text, ''); add(now, 'text', mixed(body)); }
+    else if (role === 'mechanic') {
+      system ||= page('system', 'Mechanics', '');
+      now = page('mechanic', text, system.id);
+      const rest = takeTable(now, body), i = rest.findIndex(b => !b.p), k = i < 0 ? rest.length : i;
+      add(now, 'purpose', flat(rest.slice(0, k))); add(now, 'rules', flat(rest.slice(k)));
+    } else {
+      const f = now.type === 'mechanic' && boxOf(text);
+      if (!f) section(now, text, body);
+      else if (f === 'tuning') for (const b of body) {
+        if (b.t && b.t.every(r => r.length < 3)) now.tuning.push(...b.t.slice(b.t.length > 1 ? 1 : 0).map(r => [r[0], r[1] || '']));
+        else if (b.t && !now.table.length) now.table = square(b.t);
+        else for (const s of flat([b]).flatMap(lines)) { const m = s.match(/^([^:]+):\s*(.+)$/); now.tuning.push(m ? [m[1], m[2]] : [s, '']); }
+      } else add(now, f, flat(f === 'rules' ? takeTable(now, body) : body));
+    }
+  }
+  /* Names of mechanics in the text become mentions, so Check can suggest what to connect. */
+  const mech = g.pages.filter(p => p.type === 'mechanic').sort((a, b) => b.title.length - a.title.length), by = Object.fromEntries(mech.map(p => [p.title.toLowerCase(), p]));
+  const names = mech.length && new RegExp(`(?<![\\p{L}\\p{N}])(${mech.map(p => p.title.replace(/[.+^${}()\\\-]/g, '\\$&')).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+  const mark = (s, p) => {
+    const words = x => names ? x.replace(names, m => { const hit = by[m.toLowerCase()]; return !hit || hit === p ? m : `[[${hit.id}${m === hit.title ? '' : '|' + m}]]`; }) : x;
+    let out = '', last = 0;
+    for (const m of s.matchAll(TOKEN)) { out += words(s.slice(last, m.index)) + (ids.has(slug(m[1])) ? `[[${slug(m[1])}${m[2] ? '|' + m[2] : ''}]]` : m[2] || m[1]); last = m.index + m[0].length; }
+    return out + words(s.slice(last));
+  };
+  for (const p of g.pages) {
+    for (const k of ['text', 'purpose', 'rules', 'edge', 'questions']) if (p[k]) p[k] = mark(p[k], p);
+    p.sections.forEach(s => s.text = mark(s.text, p));
+    if (p.table) p.table = p.table.map(r => r.map(c => mark(c, p)));
+  }
+  return g;
+}
+function review(file, {blocks, pics}) {
+  if (!blocks.length) return unsaid('There is no text in this file.');
+  const {name, intro, heads} = outline(file, blocks), has = ALL.some(isExample);
+  const count = r => heads.filter(x => x.role === r).length, many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const total = () => { const s = count('system'), m = count('mechanic'); return `${many(s, 'system')} and ${many(m, 'mechanic')}.`; };
+  ask(`<h2>Import a GDD</h2>
+    <p>${heads.length ? 'Check what each heading becomes. When you change one, the headings under it follow.' : 'This document has no headings, so all its text goes on the overview. To get a map, give the parts a heading style in Word or Google Docs and import it again.'}</p>
+    ${nameBox(freeName(name, has && clean() ? ALL.filter(g => !isExample(g)) : ALL)).replace('>Name<', '>Name of the game<')}
+    ${heads.length ? `<div class="heads" role="group" aria-label="Headings in the document">${heads.map((x, i) => `<div style="--d:${Math.min(x.depth, 4)}"><label for="hd${i}">${esc(x.text)}</label><select id="hd${i}" data-h="${i}">${options(ROLES, x.role)}</select></div>`).join('')}</div>
+    <p id="total" role="status">${total()}</p><p class="meta">A document doesn't say how mechanics affect each other. After importing, Check lists the ones that mention each other, so you can connect them.</p>` : ''}
+    ${pics ? `<p class="meta">${many(pics, 'picture')} can't be imported. The text around ${pics === 1 ? 'it' : 'them'} is kept.</p>` : ''}
+    ${has ? keepBox() : ''}`, 'Import GDD', v => {
+    const rest = keepers(v), bad = freeGdd(v.name, rest); if (bad) return bad;
+    const g = gddFrom(v.name.trim(), intro, heads);
+    change(() => ALL = [...rest, g]);
+    nav('#/' + g.id); toast(`Imported ${g.name}.`, true);
+  });
+  $('dlg').classList.add('wide');
+  $('dlg').querySelector('.heads')?.addEventListener('change', e => {
+    setRole(heads, +e.target.dataset.h, e.target.value);
+    $('dlg').querySelectorAll('[data-h]').forEach(s => s.value = heads[s.dataset.h].role);
+    $('total').textContent = total();
+  });
+}
+const COMMANDS = {
+  save: () => save(), saveas: () => save(true),
+  addmech: () => addMechanic(), addsys: addSystem,
+  undo: () => travel(past, future), redo: () => travel(future, past),
+  tidy() { change(tidy); redraw(); cam.fit(); toast('The map is arranged again.', true); },
+  checks() { checking = !checking; side(); },
+  newgdd: () => newGdd(), importgdd: () => newGdd(false, 'import'),
+  toside: () => $('side').focus(),
+  renamegdd() { ask(`<h2>Rename this GDD</h2>${nameBox(D.name)}`, 'Rename', v => { const bad = copyName(v.name); if (bad) return bad; change(() => D.name = v.name.trim()); drawHeader(); side(); }); },
+  dropgdd() {
+    if (ALL.length < 2) return toast('This is the only GDD in the file. Create another one first.');
+    const name = D.name;
+    change(() => { ALL = ALL.filter(g => g !== D); D = ALL[0]; });
+    openGdd(D); nav('#/' + D.id); toast(`Removed ${name}.`, true);
+  },
+  async share() {
+    await write({id: FILE.id, readonly: true, gdds: [D]}, `${fileName(D.name)} (read only).html`);
+  },
+  print() {
+    const order = [home, ...systems().flatMap(s => [s, ...mechanics().filter(m => m.system === s.id)])];
+    $('print').innerHTML = order.map(p => `<section><h1>${esc(p === home ? D.name : p.title)}</h1>${read(p)}${relations(p.id)}</section>`).join('');
+    print();
+  },
+};
+document.addEventListener('click', e => {
+  const menu = document.querySelector('.menu'), cmd = e.target.closest('[data-cmd]')?.dataset.cmd;
+  if (menu.open && !e.target.closest('summary')) menu.open = false;
+  if (cmd) COMMANDS[cmd]();
+});
+document.addEventListener('keydown', e => {
+  const menu = document.querySelector('.menu');
+  if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+  if (READ || !(e.ctrlKey || e.metaKey) || e.altKey || $('dlg').open) return;
+  const k = e.key.toLowerCase(), cmd = k === 's' ? 'save' : k === 'z' ? (e.shiftKey ? 'redo' : 'undo') : k === 'y' ? 'redo' : '';
+  if (!cmd) return;
+  e.preventDefault();
+  if (cmd === 'save') document.activeElement?.matches?.('[data-name]') && document.activeElement.blur();
+  COMMANDS[cmd]();
+}, true);
+
+/* ---------- keep and save ---------- */
+/* Every change is also kept in this browser, so closing the page by accident loses nothing. */
+const SAMPLE = 'graph-gdd-sample', EXAMPLES = FILE.gdds.map(g => g.id);
+const draftKey = () => 'graph-gdd:' + FILE.id;
+let handle = null, keepTimer, keptOk = true;
+const clean = () => JSON.stringify(ALL) === saved;
+function keepNow() {
+  clearTimeout(keepTimer); keepTimer = null;
+  try { clean() ? localStorage.removeItem(draftKey()) : localStorage.setItem(draftKey(), JSON.stringify({t: Date.now(), gdds: ALL})); keptOk = true; } catch { keptOk = false; }
+}
+function keep() { clearTimeout(keepTimer); keepTimer = setTimeout(keepNow, 400); }
+addEventListener('pagehide', () => { if (keepTimer) keepNow(); });
+addEventListener('beforeunload', e => { if (keepTimer) keepNow(); if (!READ && !keptOk && !clean()) e.preventDefault(); });
+const clock = t => new Date(t).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+let savedAt = '';
+function drawState() {
+  const n = checks().length;
+  $('state').textContent = clean() ? savedAt && 'Saved ' + savedAt : 'Not saved to file';
+  $('checks').textContent = n ? `Check (${n})` : mechanics().length ? 'All good' : 'Check';
+  document.querySelector('[data-cmd=tidy]').disabled = !systems().length;
+  document.querySelector('[data-cmd=undo]').disabled = !past.length;
+  document.querySelector('[data-cmd=redo]').disabled = !future.length;
+}
+const fileName = n => n.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'My GDD';
+const pageWith = data => SOURCE.replace(/(<script id="data"[^>]*>)[\s\S]*?(<\/script>)/, (_, a, b) => a + JSON.stringify(data).replace(/</g, '\\u003c') + b);
+/* Chrome and Edge can write to a file the user chose. Other browsers download it. */
+async function write(data, name, old) {
+  const page = pageWith(data);
+  if (window.showSaveFilePicker) try {
+    const h = old || await showSaveFilePicker({suggestedName: name, types: [{description: 'Graph GDD', accept: {'text/html': ['.html']}}]});
+    const w = await h.createWritable(); await w.write(page); await w.close();
+    toast(`Saved as ${h.name}.`);
+    return h;
+  } catch (e) { if (e.name === 'AbortError') return false; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([page], {type: 'text/html'})); a.download = name;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  toast(`${name} is in your downloads. Open that file next time.`);
+  return true;
+}
+async function save(asNew) {
+  const now = JSON.stringify(ALL), own = location.protocol === 'file:' ? decodeURIComponent(location.pathname.split('/').pop() || '') : '';
+  const id = asNew || FILE.id === SAMPLE ? 'file-' + Math.random().toString(36).slice(2, 10) : FILE.id;
+  const name = /\.html$/i.test(own) && own !== 'map.html' && !asNew ? own : fileName(D.name) + '.html';
+  const done = await write({id, gdds: ALL}, name, asNew ? null : handle);
+  if (!done) return;
+  try { localStorage.removeItem(draftKey()); } catch {}
+  FILE.id = id; handle = done === true ? null : done; saved = now; savedAt = clock(Date.now()).split(', ').pop();
+  $('note').hidden = true; keepNow(); drawState();
+}
+function bringBack() {
+  if (READ) return;
+  let d; try { d = JSON.parse(localStorage.getItem(draftKey())); } catch {}
+  if (!d?.gdds?.length || JSON.stringify(d.gdds) === saved) return;
+  past.push(JSON.stringify(ALL)); ALL = d.gdds;
+  $('note').innerHTML = `<span>Your changes from ${esc(clock(d.t))} are back. They weren't saved to the file yet.</span><button data-n="keep">Keep them</button><button data-n="file">Use the saved file instead</button>`;
+  $('note').hidden = false;
+  $('note').onclick = e => {
+    const n = e.target.dataset.n; if (!n) return;
+    if (n === 'file') { past.push(JSON.stringify(ALL)); ALL = JSON.parse(saved); D = ALL.find(g => g.id === D.id) || ALL[0]; changed(); here = P[here] ? here : home.id; editing = false; redraw(); }
+    $('note').hidden = true;
+  };
+}
+
+/* ---------- moving around ---------- */
+/* Works even where the address bar can't be changed, such as in a preview. */
+function nav(hash, stay) { if (!stay) editing = false; checking = false; try { if (location.hash !== hash) location.hash = hash; } catch {} route(hash); }
+function route(hash) {
+  const [, gdd, page] = hash.match(/^#(?:\/([\w-]+?))??(?:\/page\/(.+))?$/) || [];
+  const g = ALL.find(x => x.id === gdd) || (gdd ? ALL[0] : D || ALL[0]);
+  if (g !== D) openGdd(g);
+  let id = page ? decodeURIComponent(page) : home.id;
+  if (!P[id]) id = home.id;
+  const p = P[id], crumbs = [home.id];
+  if (id !== here) { here = id; $('side').scrollTop = 0; }
+  lastPage[D.id] = id;
+  if (p.system) crumbs.push(p.system);
+  if (p !== home) crumbs.push(id);
+  $('crumbs').innerHTML = crumbs.map((c, k) => k === crumbs.length - 1 ? `<strong>${esc(P[c].title)}</strong>` : link(c)).join(' <span class="meta">/</span> ');
+  highlight(p);
+  cam.reveal(id);
+  side();
+}
+$('find').onchange = e => {
+  const hit = D.pages.find(p => p.title.toLowerCase() === e.target.value.trim().toLowerCase());
+  if (hit) { nav(url(hit.id)); e.target.value = ''; }
+  else if (e.target.value.trim()) toast(`There is no page called ${e.target.value.trim()}.`);
+};
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (a && !e.ctrlKey && !e.metaKey) { e.preventDefault(); nav(a.getAttribute('href')); }
+});
+addEventListener('hashchange', () => { const h = location.hash; if (h !== url(here)) { editing = false; route(h); } });
+bringBack();
+route(location.hash);
+drawState();
+/* Only the shared file asks how to start. A saved GDD opens straight away. */
+if (!READ && FILE.id === SAMPLE && $('note').hidden && !location.hash) newGdd(true);
+</script>
+</body>
+</html>
